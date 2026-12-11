@@ -11,7 +11,7 @@
     "nuevo-secreto": "node -e \"console.log(require('crypto').randomBytes(24).toString('base64url'))\""
   },
   "author": "",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "dotenv": "^18.0.10",
