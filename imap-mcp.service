@@ -1,0 +1,17 @@
+# Linux (systemd). Copia a /etc/systemd/system/imap-mcp.service, ajusta las rutas y el usuario, y corre:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now imap-mcp
+[Unit]
+Description=Servidor MCP de correo (IMAP y SMTP)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=imapmcp
+WorkingDirectory=/opt/imap-mcp
+ExecStart=/usr/bin/node dist/server.js
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
