@@ -3,6 +3,7 @@
 [![CI](https://github.com/DataDave-Dev/imap-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/DataDave-Dev/imap-mcp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Node 22+](https://img.shields.io/badge/node-%3E%3D22-339933)
+[![imap-mcp MCP server](https://glama.ai/mcp/servers/DataDave-Dev/imap-mcp/badges/score.svg)](https://glama.ai/mcp/servers/DataDave-Dev/imap-mcp)
 
 **[Español](README.es.md)** · English
 

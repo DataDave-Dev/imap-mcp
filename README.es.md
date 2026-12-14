@@ -1,5 +1,7 @@
 # imap-mcp: tu correo en Claude, por IMAP y SMTP
 
+[![imap-mcp MCP server](https://glama.ai/mcp/servers/DataDave-Dev/imap-mcp/badges/score.svg)](https://glama.ai/mcp/servers/DataDave-Dev/imap-mcp)
+
 Español · **[English](README.md)**
 
 Servidor MCP que instalas tú y que conecta un buzón de correo con Claude: puede buscar, leer, enviar, contestar, reenviar, mover, marcar y borrar.
