@@ -2,6 +2,7 @@ import http from 'node:http';
 import https from 'node:https';
 import { z } from 'zod';
 import { config } from './config.js';
+import { t } from './i18n.js';
 import { withClient } from './imap.js';
 import { emails, findTrash } from './actions.js';
 import type { Condicion } from './rules-local.js';
@@ -34,13 +35,13 @@ function request(url: string, method: 'GET' | 'POST', form?: [string, string][],
   const lib = u.protocol === 'http:' ? http : https; // http solo se admite hacia esta misma máquina (lo valida config.ts)
   return new Promise((resolve, reject) => {
     const fail = (e: Error) =>
-      reject(new Error(`No pude conectar con el webmail del hosting (${u.host}): ${/Abort|Timeout/.test(e.name) ? 'no respondió a tiempo' : e.message}`));
+      reject(new Error(t(`No pude conectar con el webmail del hosting (${u.host}): ${/Abort|Timeout/.test(e.name) ? 'no respondió a tiempo' : e.message}`, `Could not connect to the host webmail (${u.host}): ${/Abort|Timeout/.test(e.name) ? 'it did not respond in time' : e.message}`)));
     const req = lib.request(u, { method, headers, signal: AbortSignal.timeout(timeoutMs), rejectUnauthorized: config.imap.rejectUnauthorized }, res => {
       const chunks: Buffer[] = [];
       let size = 0;
       res.on('data', (c: Buffer) => {
         chunks.push(c);
-        if ((size += c.length) > MAX_BODY) req.destroy(new Error('respuesta demasiado grande'));
+        if ((size += c.length) > MAX_BODY) req.destroy(new Error(t('respuesta demasiado grande', 'response too large')));
       });
       res.on('end', () => resolve({ status: res.statusCode ?? 0, setCookie: res.headers['set-cookie'] ?? [], body: Buffer.concat(chunks).toString('utf8') }));
       res.on('error', fail);
@@ -66,15 +67,15 @@ export async function withWebmail<T>(fn: (call: Call) => Promise<T>): Promise<T>
   const base = config.webmailUrl;
   const login = await request(`${base}/login/?login_only=1`, 'POST', [['user', config.imap.user], ['pass', config.imap.pass]]);
   const token = json(login.body)?.security_token;
-  if (login.status !== 200 && login.status !== 401 && login.status !== 403) throw new Error(`El webmail del hosting contestó ${login.status} al iniciar sesión; no parece un problema de contraseña.`);
+  if (login.status !== 200 && login.status !== 401 && login.status !== 403) throw new Error(t(`El webmail del hosting contestó ${login.status} al iniciar sesión; no parece un problema de contraseña.`, `The host webmail answered ${login.status} at sign-in; it does not look like a password problem.`));
   if (typeof token !== 'string' || !/^\/cpsess\w+$/.test(token)) {
-    throw new Error('El webmail del hosting no aceptó el usuario y la contraseña del buzón. Las reglas de mover, borrar y reenviar necesitan ese acceso.');
+    throw new Error(t('El webmail del hosting no aceptó el usuario y la contraseña del buzón. Las reglas de mover, borrar y reenviar necesitan ese acceso.', 'The host webmail did not accept the mailbox user and password. Move, delete and forward rules need that access (cPanel hosting only).'));
   }
   const cookie = login.setCookie.map(c => c.split(';')[0]).join('; ');
   const call: Call = async (func, params, method = 'POST') => {
     const res = json((await request(`${base}${token}/execute/Email/${func}`, method, params, cookie)).body);
-    if (!res) throw new Error(`El webmail no contestó como se esperaba a ${func}.`);
-    if (res.status !== 1) throw new Error(`El hosting rechazó ${func}: ${([res.errors].flat().filter(Boolean).join('; ') || 'sin detalle').slice(0, 300)}`);
+    if (!res) throw new Error(t(`El webmail no contestó como se esperaba a ${func}.`, `The webmail gave an unexpected answer to ${func}.`));
+    if (res.status !== 1) throw new Error(t(`El hosting rechazó ${func}: ${([res.errors].flat().filter(Boolean).join('; ') || 'sin detalle').slice(0, 300)}`, `The host rejected ${func}: ${([res.errors].flat().filter(Boolean).join('; ') || 'no details').slice(0, 300)}`));
     return res.data;
   };
   try {
@@ -93,9 +94,9 @@ export type HostRule =
 
 /** Los valores acaban dentro de un archivo de filtro de Exim, donde $ \ y " tienen significado: no se admiten. */
 export function safeValue(v: string, campo: string): string {
-  const t = v.trim();
-  if (!t || t.length > 200 || /[\u0000-\u001f\u007f"\\$]/.test(t)) throw new Error(`${campo} no válido para una regla del hosting (no puede llevar comillas, \\ ni $).`);
-  return t;
+  const valor = v.trim();
+  if (!valor || valor.length > 200 || /[\u0000-\u001f\u007f"\\$]/.test(valor)) throw new Error(t(`${campo} no válido para una regla del hosting (no puede llevar comillas, \\ ni $).`, `${campo} is not valid for a host rule (it cannot contain quotes, \\ or $).`));
+  return valor;
 }
 
 // En disco las carpetas se llaman distinto si llevan acentos o "&" (UTF-7 de IMAP), y "/" o ".." saldrían del buzón:
@@ -104,9 +105,9 @@ const FOLDER_OK = /^[A-Za-z0-9_-]([A-Za-z0-9 _-]*[A-Za-z0-9_-])?(\.[A-Za-z0-9_-]
 
 /** "INBOX.Clientes.Acme" -> "/.Clientes.Acme". Solo para la forma de carpetas comprobada: prefijo "INBOX." y separador ".". */
 export function folderToDest(path: string, prefix: string, delimiter: string): string {
-  if (prefix !== 'INBOX.' || delimiter !== '.') throw new Error('Este hosting organiza las carpetas de una forma que las reglas de mover todavía no soportan.');
+  if (prefix !== 'INBOX.' || delimiter !== '.') throw new Error(t('Este hosting organiza las carpetas de una forma que las reglas de mover todavía no soportan.', 'This host organizes folders in a way that move rules do not support yet.'));
   if (!path.startsWith(prefix) || !FOLDER_OK.test(path.slice(prefix.length))) {
-    throw new Error(`${path} no sirve como destino de una regla: el nombre solo puede llevar letras sin acento, números, espacios, guiones y guion bajo. Renombra la carpeta o usa otra.`);
+    throw new Error(t(`${path} no sirve como destino de una regla: el nombre solo puede llevar letras sin acento, números, espacios, guiones y guion bajo. Renombra la carpeta o usa otra.`, `${path} cannot be a rule destination: the name may only contain unaccented letters, numbers, spaces, hyphens and underscores. Rename the folder or use another one.`));
   }
   return `/.${path.slice(prefix.length)}`;
 }
@@ -114,22 +115,22 @@ export const destToFolder = (dest: string) => (dest.startsWith('/.') && FOLDER_O
 
 /** Una condición como "@" o "a" atraparía casi todo el correo: en reglas que mueven, borran o reenvían solas, se pide algo específico. */
 function condValue(v: string, campo: string): string {
-  const t = safeValue(v, campo);
-  if ((t.match(/[\p{L}\p{N}]/gu) ?? []).length < 3) throw new Error(`${campo} es demasiado general para una regla del hosting: pon al menos 3 letras o números.`);
-  return t;
+  const valor = safeValue(v, campo);
+  if ((valor.match(/[\p{L}\p{N}]/gu) ?? []).length < 3) throw new Error(t(`${campo} es demasiado general para una regla del hosting: pon al menos 3 letras o números.`, `${campo} is too general for a host rule: use at least 3 letters or numbers.`));
+  return valor;
 }
 /** Nombre de filtro conservador: lo que el hosting devuelve igual que se le mandó, para poder encontrarlo y borrarlo después. */
 export function ruleName(v: string): string {
-  const t = v.trim();
-  if (!/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}$/.test(t)) throw new Error('nombre no válido para una regla del hosting: solo letras sin acento, números, espacios, puntos y guiones.');
-  return t;
+  const valor = v.trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}$/.test(valor)) throw new Error(t('nombre no válido para una regla del hosting: solo letras sin acento, números, espacios, puntos y guiones.', 'nombre is not valid for a host rule: only unaccented letters, numbers, spaces, dots and hyphens.'));
+  return valor;
 }
 
 export type Step = { action: 'save' | 'deliver'; dest: string };
 
 export function toFilterParams(account: string, nombre: string, c: Condicion, steps: Step[]): [string, string][] {
   const conds = (Object.keys(PARTS) as (keyof typeof PARTS)[]).filter(k => c[k] !== undefined).map(k => [PARTS[k], condValue(c[k]!, k)] as const);
-  if (conds.length === 0) throw new Error('Indica al menos una condición: de, para o asunto.');
+  if (conds.length === 0) throw new Error(t('Indica al menos una condición: de, para o asunto.', 'Give at least one condition: de, para or asunto.'));
   return [
     ['account', account],
     ['filtername', ruleName(nombre)],
@@ -148,7 +149,7 @@ const filterSchema = z.object({
 /** Lee un filtro del hosting. Si no tiene la forma que crea este MCP, se lista tal cual, sin interpretarlo. */
 export function fromFilter(raw: unknown, trash: string | undefined): HostRule {
   const f = filterSchema.safeParse(raw);
-  const nombre = f.success ? f.data.filtername : String((raw as { filtername?: unknown })?.filtername ?? '(sin nombre)');
+  const nombre = f.success ? f.data.filtername : String((raw as { filtername?: unknown })?.filtername ?? t('(sin nombre)', '(no name)'));
   const fuera: HostRule = { nombre, donde: 'hosting', creada_fuera_del_mcp: true, detalle: raw };
   if (!f.success) return fuera;
   const { rules, actions } = f.data;
@@ -174,11 +175,11 @@ export function fromFilter(raw: unknown, trash: string | undefined): HostRule {
 /** Una regla de reenviar copia en silencio todo correo futuro: solo se permite hacia destinos que el dueño puso en FORWARD_RULE_ALLOW. */
 export function forwardTarget(a: string): string {
   const addr = emails([a])[0]?.toLowerCase();
-  if (!addr || !/^[a-z0-9._+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(addr)) throw new Error('Para reenviar indica una sola dirección de correo, sin nombre ni caracteres especiales.');
-  if (config.forwardRuleAllow.length === 0) throw new Error('Las reglas de reenviar están apagadas: FORWARD_RULE_ALLOW está vacío en .env. Solo el dueño del servidor puede activarlas.');
+  if (!addr || !/^[a-z0-9._+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(addr)) throw new Error(t('Para reenviar indica una sola dirección de correo, sin nombre ni caracteres especiales.', 'To forward, give a single email address, without a name or special characters.'));
+  if (config.forwardRuleAllow.length === 0) throw new Error(t('Las reglas de reenviar están apagadas: FORWARD_RULE_ALLOW está vacío en .env. Solo el dueño del servidor puede activarlas.', 'Forwarding rules are off: FORWARD_RULE_ALLOW is empty in .env. Only the server owner can turn them on.'));
   const dominio = addr.split('@')[1];
   if (!config.forwardRuleAllow.some(p => (p.includes('@') ? p === addr : p === dominio))) {
-    throw new Error(`No se permite reenviar a ${addr}: no está en FORWARD_RULE_ALLOW. Solo el dueño del servidor puede agregarlo en .env.`);
+    throw new Error(t(`No se permite reenviar a ${addr}: no está en FORWARD_RULE_ALLOW. Solo el dueño del servidor puede agregarlo en .env.`, `Forwarding to ${addr} is not allowed: it is not in FORWARD_RULE_ALLOW. Only the server owner can add it in .env.`));
   }
   return addr;
 }
@@ -199,20 +200,20 @@ export async function createHostRuleWith(call: Call, nombre: string, c: Condicio
   const params = toFilterParams(config.imap.user, nombre, c, steps);
   // store_filter con un nombre que ya existe lo sobrescribe: se comprueba antes.
   // ponytail: comprobar y guardar no es atómico; dos altas simultáneas con el mismo nombre dejarían solo la segunda (ambas validadas).
-  if ((await filtersOf(call)).some(f => nameOf(f).toLowerCase() === nombre.trim().toLowerCase())) throw new Error(`Ya existe en el hosting una regla llamada "${nombre.trim()}".`);
+  if ((await filtersOf(call)).some(f => nameOf(f).toLowerCase() === nombre.trim().toLowerCase())) throw new Error(t(`Ya existe en el hosting una regla llamada "${nombre.trim()}".`, `A rule named "${nombre.trim()}" already exists on the host.`));
   await call('store_filter', params);
 }
 
 export async function deleteHostRuleWith(call: Call, nombre: string): Promise<void> {
   const real = (await filtersOf(call)).map(nameOf).find(n => n.toLowerCase() === nombre.trim().toLowerCase());
-  if (!real) throw new Error(`No existe en el hosting una regla llamada "${nombre.trim()}". Usa list_rules.`);
+  if (!real) throw new Error(t(`No existe en el hosting una regla llamada "${nombre.trim()}". Usa list_rules.`, `There is no rule named "${nombre.trim()}" on the host. Use list_rules.`));
   await call('delete_filter', [['account', config.imap.user], ['filtername', real]]);
 }
 
 /** La carpeta destino debe existir tal cual (con o sin el prefijo del servidor); no se recorta ni se adivina. */
 export function existingFolder(paths: string[], carpeta: string, prefix: string): string {
   const found = paths.find(p => p === carpeta) ?? paths.find(p => p === prefix + carpeta);
-  if (!found) throw new Error(`No existe la carpeta ${carpeta}. Créala primero con create_folder o usa list_folders para ver los nombres exactos.`);
+  if (!found) throw new Error(t(`No existe la carpeta ${carpeta}. Créala primero con create_folder o usa list_folders para ver los nombres exactos.`, `Folder ${carpeta} does not exist. Create it first with create_folder or use list_folders to see the exact names.`));
   return found;
 }
 
@@ -225,7 +226,7 @@ export async function stepsFor(a: AccionHosting): Promise<Step[]> {
     let destino: string | undefined;
     if (a.accion === 'borrar') {
       destino = await findTrash(client);
-      if (!destino) throw new Error('No encontré la Papelera. Pon su nombre en TRASH_FOLDER (usa list_folders para verlo).');
+      if (!destino) throw new Error(t('No encontré la Papelera. Pon su nombre en TRASH_FOLDER (usa list_folders para verlo).', 'Could not find the Trash folder. Set its name in TRASH_FOLDER (use list_folders to see it).'));
     } else {
       destino = existingFolder((await client.list()).map(b => b.path), a.carpeta, prefix);
     }

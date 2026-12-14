@@ -8,6 +8,7 @@ import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
 import type { OAuthClientInformationFull, OAuthTokens, OAuthTokenRevocationRequest } from '@modelcontextprotocol/sdk/shared/auth.js';
 import { InvalidGrantError, InvalidTokenError, InvalidClientMetadataError } from '@modelcontextprotocol/sdk/server/auth/errors.js';
 import { config } from './config.js';
+import { lang, t } from './i18n.js';
 
 // Servidor OAuth mínimo, solo para ti:
 // - Claude se registra solo (Dynamic Client Registration) y usa PKCE S256.
@@ -52,7 +53,7 @@ class Store {
       try {
         this.state = { ...this.state, ...JSON.parse(readFileSync(this.file, 'utf8')) };
       } catch {
-        console.warn('No pude leer state.json; empiezo vacío (tendrás que volver a conectar el conector).');
+        console.warn(t('No pude leer state.json; empiezo vacío (tendrás que volver a conectar el conector).', 'Could not read state.json; starting empty (you will have to reconnect the connector).'));
       }
     }
     // El secreto de cliente no vence: quita el vencimiento de 30 días a los clientes guardados por versiones anteriores.
@@ -61,9 +62,9 @@ class Store {
   }
 
   prune() {
-    const t = now();
+    const ahora = now();
     for (const bag of [this.state.access, this.state.refresh]) {
-      for (const [k, v] of Object.entries(bag)) if (v.expiresAt < t) delete bag[k];
+      for (const [k, v] of Object.entries(bag)) if (v.expiresAt < ahora) delete bag[k];
     }
   }
 
@@ -108,7 +109,7 @@ export class LocalOAuthProvider implements OAuthServerProvider {
       registerClient: (client: Omit<OAuthClientInformationFull, 'client_id' | 'client_id_issued_at'>) => {
         const bad = (client.redirect_uris ?? []).filter(u => !redirectAllowed(String(u)));
         if (bad.length > 0) {
-          throw new InvalidClientMetadataError(`redirect_uri no permitida: ${bad.join(', ')}`);
+          throw new InvalidClientMetadataError(t(`redirect_uri no permitida: ${bad.join(', ')}`, `redirect_uri not allowed: ${bad.join(', ')}`));
         }
         const full: OAuthClientInformationFull = {
           ...client,
@@ -117,7 +118,7 @@ export class LocalOAuthProvider implements OAuthServerProvider {
         };
         this.gc();
         this.unconfirmed.set(full.client_id, full);
-        console.log(`Cliente OAuth registrado: ${JSON.stringify(full.client_name ?? full.client_id)}`);
+        console.log(t(`Cliente OAuth registrado: ${JSON.stringify(full.client_name ?? full.client_id)}`, `OAuth client registered: ${JSON.stringify(full.client_name ?? full.client_id)}`));
         return full;
       }
     };
@@ -137,7 +138,7 @@ export class LocalOAuthProvider implements OAuthServerProvider {
     const id = String(body.request_id ?? '');
     const pending = this.pending.get(id);
     if (!pending) {
-      res.status(400).type('html').send(simplePage('La solicitud venció', 'Vuelve a conectar el conector desde Claude.'));
+      res.status(400).type('html').send(simplePage(t('La solicitud venció', 'The request expired'), t('Vuelve a conectar el conector desde Claude.', 'Reconnect the connector from Claude.')));
       return;
     }
     const target = new URL(pending.params.redirectUri);
@@ -154,14 +155,14 @@ export class LocalOAuthProvider implements OAuthServerProvider {
     const windowStart = Date.now() - 15 * 60 * 1000;
     this.failed = this.failed.filter(f => f.t > windowStart);
     if (this.failed.filter(f => f.ip === ip).length >= 10) {
-      res.status(429).type('html').send(simplePage('Demasiados intentos', 'Espera 15 minutos y vuelve a intentar.'));
+      res.status(429).type('html').send(simplePage(t('Demasiados intentos', 'Too many attempts'), t('Espera 15 minutos y vuelve a intentar.', 'Wait 15 minutes and try again.')));
       return;
     }
 
     if (!safeEqual(String(body.password ?? ''), config.adminPassword)) {
       this.failed.push({ t: Date.now(), ip });
-      console.warn(`Contraseña incorrecta en /consent desde ${ip}`);
-      res.status(401).type('html').send(loginPage(id, this.client(pending.clientId), pending.params.redirectUri, 'Contraseña incorrecta.'));
+      console.warn(t(`Contraseña incorrecta en /consent desde ${ip}`, `Wrong password at /consent from ${ip}`));
+      res.status(401).type('html').send(loginPage(id, this.client(pending.clientId), pending.params.redirectUri, t('Contraseña incorrecta.', 'Wrong password.')));
       return;
     }
 
@@ -175,14 +176,14 @@ export class LocalOAuthProvider implements OAuthServerProvider {
     const code = newSecret();
     this.codes.set(sha(code), { clientId: pending.clientId, params: pending.params, createdAt: Date.now() });
     target.searchParams.set('code', code);
-    console.log('Autorización concedida a un cliente OAuth.');
+    console.log(t('Autorización concedida a un cliente OAuth.', 'Authorization granted to an OAuth client.'));
     res.redirect(302, target.href);
   }
 
   async challengeForAuthorizationCode(client: OAuthClientInformationFull, authorizationCode: string): Promise<string> {
     const entry = this.codes.get(sha(authorizationCode));
     if (!entry || entry.clientId !== client.client_id || Date.now() - entry.createdAt > CODE_TTL_MS) {
-      throw new InvalidGrantError('Código de autorización inválido o vencido');
+      throw new InvalidGrantError(t('Código de autorización inválido o vencido', 'Invalid or expired authorization code'));
     }
     return entry.params.codeChallenge;
   }
@@ -198,10 +199,10 @@ export class LocalOAuthProvider implements OAuthServerProvider {
     const entry = this.codes.get(key);
     this.codes.delete(key); // un solo uso
     if (!entry || entry.clientId !== client.client_id || Date.now() - entry.createdAt > CODE_TTL_MS) {
-      throw new InvalidGrantError('Código de autorización inválido o vencido');
+      throw new InvalidGrantError(t('Código de autorización inválido o vencido', 'Invalid or expired authorization code'));
     }
     if (redirectUri && redirectUri !== entry.params.redirectUri) {
-      throw new InvalidGrantError('redirect_uri no coincide');
+      throw new InvalidGrantError(t('redirect_uri no coincide', 'redirect_uri does not match'));
     }
     const res = resource?.href ?? entry.params.resource?.href;
     return this.issue(client.client_id, entry.params.scopes ?? [], res);
@@ -211,7 +212,7 @@ export class LocalOAuthProvider implements OAuthServerProvider {
     const key = sha(refreshToken);
     const stored = this.store.state.refresh[key];
     if (!stored || stored.clientId !== client.client_id || stored.expiresAt < now()) {
-      throw new InvalidGrantError('Refresh token inválido o vencido');
+      throw new InvalidGrantError(t('Refresh token inválido o vencido', 'Invalid or expired refresh token'));
     }
     delete this.store.state.refresh[key]; // rotación: el refresh viejo ya no sirve
     return this.issue(client.client_id, scopes ?? stored.scopes, resource?.href ?? stored.resource);
@@ -238,7 +239,7 @@ export class LocalOAuthProvider implements OAuthServerProvider {
       return { token, clientId: 'static-token', scopes: [], expiresAt: now() + 3600 };
     }
     const stored = this.store.state.access[sha(token)];
-    if (!stored || stored.expiresAt < now()) throw new InvalidTokenError('Token inválido o vencido');
+    if (!stored || stored.expiresAt < now()) throw new InvalidTokenError(t('Token inválido o vencido', 'Invalid or expired token'));
     return {
       token,
       clientId: stored.clientId,
@@ -256,32 +257,32 @@ export class LocalOAuthProvider implements OAuthServerProvider {
   }
 
   private gc() {
-    const t = Date.now();
-    for (const [k, v] of this.pending) if (t - v.createdAt > PENDING_TTL_MS) this.pending.delete(k);
-    for (const [k, v] of this.codes) if (t - v.createdAt > CODE_TTL_MS) this.codes.delete(k);
+    const ahora = Date.now();
+    for (const [k, v] of this.pending) if (ahora - v.createdAt > PENDING_TTL_MS) this.pending.delete(k);
+    for (const [k, v] of this.codes) if (ahora - v.createdAt > CODE_TTL_MS) this.codes.delete(k);
     for (const [k, v] of this.unconfirmed) if (now() - (v.client_id_issued_at ?? 0) > UNCONFIRMED_TTL_S) this.unconfirmed.delete(k);
   }
 }
 
 function simplePage(title: string, msg: string): string {
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(title)}</title><style>${CSS}</style></head><body><main><h1>${escapeHtml(title)}</h1><p>${escapeHtml(msg)}</p></main></body></html>`;
 }
 
 function loginPage(id: string, client: OAuthClientInformationFull | undefined, redirectUri: string, error?: string): string {
-  const who = escapeHtml(client?.client_name ?? 'Un cliente');
+  const who = escapeHtml(client?.client_name ?? t('Un cliente', 'A client'));
   const host = escapeHtml(new URL(redirectUri).host);
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Autorizar acceso al correo</title><style>${CSS}</style></head><body><main>
-<h1>Autorizar acceso al correo</h1>
-<p><b>${who}</b> pide permiso para ${config.readOnly ? '<b>leer</b>' : '<b>leer, enviar, contestar, mover y borrar</b>'} el correo de <b>${escapeHtml(config.imap.user)}</b>.</p>
-<p class="small">Al aceptar, te regresa a: <b>${host}</b>. Si no reconoces esa dirección, cancela.</p>
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${t('Autorizar acceso al correo', 'Authorize email access')}</title><style>${CSS}</style></head><body><main>
+<h1>${t('Autorizar acceso al correo', 'Authorize email access')}</h1>
+<p><b>${who}</b> ${t('pide permiso para', 'is asking for permission to')} <b>${config.readOnly ? t('leer', 'read') : t('leer, enviar, contestar, mover y borrar', 'read, send, reply to, move and delete')}</b> ${t('el correo de', 'the email of')} <b>${escapeHtml(config.imap.user)}</b>.</p>
+<p class="small">${t('Al aceptar, te regresa a:', 'If you accept, you will be sent back to:')} <b>${host}</b>. ${t('Si no reconoces esa dirección, cancela.', 'If you do not recognize that address, cancel.')}</p>
 ${error ? `<p class="err">${escapeHtml(error)}</p>` : ''}
 <form method="post" action="/consent">
 <input type="hidden" name="request_id" value="${escapeHtml(id)}">
-<label>Contraseña del conector (ADMIN_PASSWORD)<input type="password" name="password" autocomplete="current-password" autofocus required></label>
-<div class="row"><button type="submit" name="action" value="allow">Autorizar</button>
-<button type="submit" name="action" value="deny" formnovalidate class="sec">Cancelar</button></div>
+<label>${t('Contraseña del conector (ADMIN_PASSWORD)', 'Connector password (ADMIN_PASSWORD)')}<input type="password" name="password" autocomplete="current-password" autofocus required></label>
+<div class="row"><button type="submit" name="action" value="allow">${t('Autorizar', 'Authorize')}</button>
+<button type="submit" name="action" value="deny" formnovalidate class="sec">${t('Cancelar', 'Cancel')}</button></div>
 </form></main></body></html>`;
 }
 

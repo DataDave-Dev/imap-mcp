@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 process.env.DOTENV_CONFIG_PATH = join(tmpdir(), 'no-existe.env'); // que dotenv no cargue el .env real
 Object.assign(process.env, {
+  MCP_LANG: 'es',
   IMAP_HOST: '127.0.0.1',
   IMAP_PORT: '1',
   IMAP_USER: 'yo@example.test',

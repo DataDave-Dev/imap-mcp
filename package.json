@@ -8,9 +8,12 @@
     "start": "node dist/server.js",
     "dev": "tsx src/server.ts",
     "test": "node --import tsx --test \"test/*.test.ts\"",
-    "nuevo-secreto": "node -e \"console.log(require('crypto').randomBytes(24).toString('base64url'))\""
+    "new-secret": "node -e \"console.log(require('crypto').randomBytes(24).toString('base64url'))\"",
+    "nuevo-secreto": "npm run -s new-secret"
   },
-  "author": "",
+  "keywords": ["mcp", "mcp-server", "model-context-protocol", "imap", "smtp", "email", "claude", "oauth", "cpanel", "self-hosted"],
+  "repository": { "type": "git", "url": "git+https://github.com/DataDave-Dev/imap-mcp.git" },
+  "author": "DataDave-Dev",
   "license": "MIT",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

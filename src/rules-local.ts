@@ -4,6 +4,7 @@ import type { ImapFlow } from 'imapflow';
 import { simpleParser, type ParsedMail, type AddressObject } from 'mailparser';
 import { z } from 'zod';
 import { config } from './config.js';
+import { t } from './i18n.js';
 import { withFolder } from './imap.js';
 import { assertWritable, sendAutoReply, isOwnAutoReplyId } from './actions.js';
 
@@ -55,7 +56,7 @@ export class RuleStore {
       // Se aparta el archivo en vez de pisarlo: así las reglas se pueden recuperar a mano.
       const aparte = `${this.file}.danado-${Date.now()}`;
       renameSync(this.file, aparte);
-      console.error(`No pude leer rules.json (lo dejé en ${aparte}): las reglas del MCP quedan vacías hasta que las vuelvas a crear.`);
+      console.error(t(`No pude leer rules.json (lo dejé en ${aparte}): las reglas del MCP quedan vacías hasta que las vuelvas a crear.`, `Could not read rules.json (moved to ${aparte}): the MCP rules are empty until you create them again.`));
     }
   }
 
@@ -108,9 +109,9 @@ const senderKey = (rule: string, from: string) => `${rule}|${from.replace(/\+[^@
 
 const cursorOf = (client: ImapFlow): Cursor => {
   const box = client.mailbox;
-  if (!box) throw new Error('La bandeja de entrada no está abierta.');
+  if (!box) throw new Error(t('La bandeja de entrada no está abierta.', 'The inbox is not open.'));
   // Sin UIDNEXT no hay forma segura de saber qué es nuevo: mejor no hacer nada que tratar todo el buzón como nuevo.
-  if (!Number.isInteger(box.uidNext) || box.uidNext < 1) throw new Error('El servidor no informó UIDNEXT; las reglas no pueden saber qué correos son nuevos.');
+  if (!Number.isInteger(box.uidNext) || box.uidNext < 1) throw new Error(t('El servidor no informó UIDNEXT; las reglas no pueden saber qué correos son nuevos.', 'The server did not report UIDNEXT; the rules cannot tell which emails are new.'));
   return { uidValidity: String(box.uidValidity), lastUid: box.uidNext - 1 };
 };
 
@@ -118,7 +119,7 @@ export type Sender = (orig: ParsedMail, texto: string) => Promise<unknown>;
 
 async function flag(client: ImapFlow, uid: number, name: string) {
   // imapflow devuelve false (no lanza) si el servidor rechaza o la conexión muere a medio comando.
-  if (!(await client.messageFlagsAdd(String(uid), [name], { uid: true }))) throw new Error(`el servidor no puso la marca ${name}`);
+  if (!(await client.messageFlagsAdd(String(uid), [name], { uid: true }))) throw new Error(t(`el servidor no puso la marca ${name}`, `the server did not set the ${name} flag`));
 }
 
 /** Una vuelta sobre INBOX (ya abierta en modo escritura). Aplica las reglas a los correos con uid mayor al último visto. */
@@ -132,7 +133,7 @@ export async function runRulesOn(client: ImapFlow, store: RuleStore, send: Sende
     return { revisados: 0, acciones: 0 };
   }
   const found = await client.search({ uid: `${cursor.lastUid + 1}:*` }, { uid: true });
-  if (!Array.isArray(found)) throw new Error('El servidor rechazó la búsqueda de correos nuevos.');
+  if (!Array.isArray(found)) throw new Error(t('El servidor rechazó la búsqueda de correos nuevos.', 'The server rejected the search for new emails.'));
   // "n:*" siempre devuelve al menos el último correo aunque su uid sea menor: por eso el filtro.
   const uids = found.filter(u => u > cursor.lastUid).sort((a, b) => a - b).slice(0, MAX_PER_TICK);
   // Foto de las reglas al empezar, con marcar/destacar antes que contestar: si el envío falla, las marcas ya quedaron.
@@ -155,7 +156,7 @@ export async function runRulesOn(client: ImapFlow, store: RuleStore, send: Sende
       }
     } catch (e) {
       if (!client.usable) throw e; // conexión caída: se reintenta este correo en la siguiente vuelta
-      console.error(`Reglas: no pude leer el correo uid ${uid}: ${e instanceof Error ? e.message : e}`);
+      console.error(t(`Reglas: no pude leer el correo uid ${uid}: ${e instanceof Error ? e.message : e}`, `Rules: could not read email uid ${uid}: ${e instanceof Error ? e.message : e}`));
     }
 
     if (m) {
@@ -171,7 +172,7 @@ export async function runRulesOn(client: ImapFlow, store: RuleStore, send: Sende
             const key = senderKey(rule.nombre, datos.de[0]);
             if (now - (store.state.replied[key] ?? 0) < REPLY_EVERY_MS) continue;
             if (store.state.sent.filter(t => now - t < HOUR_MS).length >= MAX_REPLIES_PER_HOUR) {
-              if (!avisado) console.error(`Reglas: tope de ${MAX_REPLIES_PER_HOUR} respuestas automáticas por hora alcanzado; no se contesta más hasta que baje.`);
+              if (!avisado) console.error(t(`Reglas: tope de ${MAX_REPLIES_PER_HOUR} respuestas automáticas por hora alcanzado; no se contesta más hasta que baje.`, `Rules: limit of ${MAX_REPLIES_PER_HOUR} automatic replies per hour reached; no more replies until it drops.`));
               avisado = true;
               continue;
             }
@@ -186,7 +187,7 @@ export async function runRulesOn(client: ImapFlow, store: RuleStore, send: Sende
           acciones++;
         } catch (e) {
           if (!client.usable) throw e;
-          console.error(`Reglas: "${rule.nombre}" falló en el correo uid ${uid} y no se reintenta: ${e instanceof Error ? e.message : e}`);
+          console.error(t(`Reglas: "${rule.nombre}" falló en el correo uid ${uid} y no se reintenta: ${e instanceof Error ? e.message : e}`, `Rules: "${rule.nombre}" failed on email uid ${uid} and will not be retried: ${e instanceof Error ? e.message : e}`));
         }
       }
     }
@@ -205,10 +206,10 @@ let shared: RuleStore | undefined;
 const store = () => (shared ??= new RuleStore(config.dataDir));
 
 const clean = (v: string | undefined, max: number, campo: string) => {
-  const t = v?.trim();
-  if (!t) return undefined;
-  if (t.length > max || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(t)) throw new Error(`${campo} no válido.`);
-  return t;
+  const valor = v?.trim();
+  if (!valor) return undefined;
+  if (valor.length > max || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(valor)) throw new Error(t(`${campo} no válido.`, `Invalid ${campo}.`));
+  return valor;
 };
 
 export type NewRule = { nombre: string; de?: string; para?: string; asunto?: string; accion: AccionLocal; texto?: string };
@@ -216,16 +217,16 @@ export type NewRule = { nombre: string; de?: string; para?: string; asunto?: str
 /** Valida y guarda. `startCursor` fija el punto de partida cuando es la primera regla: solo aplica a lo que llegue después. */
 export async function addRule(s: RuleStore, p: NewRule, startCursor: () => Promise<Cursor>, now = Date.now()): Promise<LocalRule> {
   const nombre = clean(p.nombre, 80, 'nombre');
-  if (!nombre) throw new Error('Falta el nombre de la regla.');
+  if (!nombre) throw new Error(t('Falta el nombre de la regla.', 'The rule needs a name (nombre).'));
   const condicion: Condicion = { de: clean(p.de, 200, 'de'), para: clean(p.para, 200, 'para'), asunto: clean(p.asunto, 200, 'asunto') };
-  if (!condicion.de && !condicion.para && !condicion.asunto) throw new Error('Indica al menos una condición: de, para o asunto.');
+  if (!condicion.de && !condicion.para && !condicion.asunto) throw new Error(t('Indica al menos una condición: de, para o asunto.', 'Give at least one condition: de, para or asunto.'));
   const texto = p.accion === 'contestar' ? clean(p.texto, 5000, 'texto') : undefined;
-  if (p.accion === 'contestar' && !texto) throw new Error('Para contestar hace falta el texto de la respuesta.');
+  if (p.accion === 'contestar' && !texto) throw new Error(t('Para contestar hace falta el texto de la respuesta.', 'Replying requires the reply text (texto).'));
   const rule: LocalRule = { nombre, condicion, accion: p.accion, texto, creada: new Date(now).toISOString() };
   const inicio = s.state.rules.length === 0 ? await startCursor() : undefined;
   // Las comprobaciones contra lo guardado van después de la espera: dos llamadas a la vez no se cuelan las dos.
-  if (s.state.rules.some(r => r.nombre.toLowerCase() === nombre.toLowerCase())) throw new Error(`Ya existe una regla llamada "${nombre}".`);
-  if (s.state.rules.length >= MAX_RULES) throw new Error(`Hay un máximo de ${MAX_RULES} reglas.`);
+  if (s.state.rules.some(r => r.nombre.toLowerCase() === nombre.toLowerCase())) throw new Error(t(`Ya existe una regla llamada "${nombre}".`, `A rule named "${nombre}" already exists.`));
+  if (s.state.rules.length >= MAX_RULES) throw new Error(t(`Hay un máximo de ${MAX_RULES} reglas.`, `The maximum is ${MAX_RULES} rules.`));
   if (s.state.rules.length === 0 && inicio) s.state.cursor = inicio;
   s.state.rules = [...s.state.rules, rule];
   s.save(now);
@@ -235,7 +236,7 @@ export async function addRule(s: RuleStore, p: NewRule, startCursor: () => Promi
 export async function createRule(p: NewRule) {
   assertWritable();
   const rule = await addRule(store(), p, () => withFolder('INBOX', async c => cursorOf(c)));
-  return { creada: true, donde: 'mcp', regla: rule, aviso: `Aplica a los correos que lleguen a partir de ahora, con hasta ${config.rulesIntervalMin} min de retraso y solo con el servidor MCP prendido.` };
+  return { creada: true, donde: 'mcp', regla: rule, aviso: t(`Aplica a los correos que lleguen a partir de ahora, con hasta ${config.rulesIntervalMin} min de retraso y solo con el servidor MCP prendido.`, `Applies to emails that arrive from now on, with up to ${config.rulesIntervalMin} min delay and only while the MCP server is running.`) };
 }
 
 export function listRules() {
@@ -246,7 +247,7 @@ export const hasLocalRule = (nombre: string) => store().state.rules.some(r => r.
 
 export function removeRule(s: RuleStore, nombre: string) {
   const quedan = s.state.rules.filter(r => r.nombre.toLowerCase() !== nombre.trim().toLowerCase());
-  if (quedan.length === s.state.rules.length) throw new Error(`No existe una regla llamada "${nombre}". Usa list_rules.`);
+  if (quedan.length === s.state.rules.length) throw new Error(t(`No existe una regla llamada "${nombre}". Usa list_rules.`, `There is no rule named "${nombre}". Use list_rules.`));
   s.state.rules = quedan;
   s.save();
   return { borrada: true, nombre: nombre.trim(), donde: 'mcp' };
@@ -266,9 +267,9 @@ export async function tick(run: () => Promise<{ revisados: number; acciones: num
   running = true;
   try {
     const r = await run();
-    if (r?.acciones) console.log(`Reglas: ${r.revisados} correos nuevos, ${r.acciones} acciones.`);
+    if (r?.acciones) console.log(t(`Reglas: ${r.revisados} correos nuevos, ${r.acciones} acciones.`, `Rules: ${r.revisados} new emails, ${r.acciones} actions.`));
   } catch (e) {
-    console.error(`Reglas: la revisión falló y se reintenta en la siguiente vuelta: ${e instanceof Error ? e.message : e}`);
+    console.error(t(`Reglas: la revisión falló y se reintenta en la siguiente vuelta: ${e instanceof Error ? e.message : e}`, `Rules: the check failed and will be retried on the next round: ${e instanceof Error ? e.message : e}`));
   } finally {
     running = false;
   }

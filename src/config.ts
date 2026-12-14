@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { z } from 'zod';
+import { t } from './i18n.js';
 
 const TRUE = ['1', 'true', 'si', 'sí', 'yes', 'on'];
 const FALSE = ['0', 'false', 'no', 'off'];
@@ -8,16 +9,23 @@ export const bool = z
   .string()
   .optional()
   .transform(v => v?.trim().toLowerCase() || undefined)
-  .pipe(z.enum([...TRUE, ...FALSE], 'Usa true o false').optional())
+  .pipe(z.enum([...TRUE, ...FALSE], t('Usa true o false', 'Use true or false')).optional())
   .transform(v => (v === undefined ? undefined : TRUE.includes(v)));
 
 const schema = z.object({
+  // Idioma de herramientas, mensajes y página de autorización. Lo usa i18n.ts; aquí solo se valida.
+  MCP_LANG: z
+    .string()
+    .optional()
+    .transform(v => v?.trim().toLowerCase() || undefined)
+    .pipe(z.enum(['es', 'en'], 'usa es o en / use es or en').optional()),
+
   // Correo
-  IMAP_HOST: z.string().min(1, 'Falta IMAP_HOST'),
+  IMAP_HOST: z.string().min(1, t('Falta IMAP_HOST', 'IMAP_HOST is missing')),
   IMAP_PORT: z.coerce.number().int().positive().default(993),
   IMAP_SECURE: bool, // true = TLS directo (993). false = STARTTLS (143)
-  IMAP_USER: z.string().min(1, 'Falta IMAP_USER'),
-  IMAP_PASS: z.string().min(1, 'Falta IMAP_PASS'),
+  IMAP_USER: z.string().min(1, t('Falta IMAP_USER', 'IMAP_USER is missing')),
+  IMAP_PASS: z.string().min(1, t('Falta IMAP_PASS', 'IMAP_PASS is missing')),
   IMAP_TLS_REJECT_UNAUTHORIZED: bool, // pon false solo si el hosting usa un certificado vencido o propio
 
   // Envío (SMTP). Si no los pones, se usan los datos de IMAP.
@@ -38,14 +46,14 @@ const schema = z.object({
   HOST: z.string().default('127.0.0.1'), // 0.0.0.0 solo dentro de Docker
   PUBLIC_URL: z
     .string()
-    .url('PUBLIC_URL debe ser una URL, por ejemplo https://tu-maquina.tu-red.ts.net')
+    .url(t('PUBLIC_URL debe ser una URL, por ejemplo https://tu-maquina.tu-red.ts.net', 'PUBLIC_URL must be a URL, for example https://your-machine.your-tailnet.ts.net'))
     .transform(v => v.replace(/\/+$/, '')),
-  ADMIN_PASSWORD: z.string().min(16, 'ADMIN_PASSWORD debe tener al menos 16 caracteres (usa npm run nuevo-secreto)'),
+  ADMIN_PASSWORD: z.string().min(16, t('ADMIN_PASSWORD debe tener al menos 16 caracteres (usa npm run new-secret)', 'ADMIN_PASSWORD must be at least 16 characters long (use npm run new-secret)')),
   STATIC_TOKEN: z
     .string()
     .optional()
     .transform(v => (v ? v : undefined))
-    .refine(v => v === undefined || v.length >= 32, 'STATIC_TOKEN debe tener al menos 32 caracteres'),
+    .refine(v => v === undefined || v.length >= 32, t('STATIC_TOKEN debe tener al menos 32 caracteres', 'STATIC_TOKEN must be at least 32 characters long')),
   DATA_DIR: z.string().default('./data'),
   ALLOWED_REDIRECT_HOSTS: z.string().default('claude.ai,claude.com,localhost,127.0.0.1'),
   MAX_RESULTS: z.coerce.number().int().positive().max(200).default(50),
@@ -54,7 +62,7 @@ const schema = z.object({
     .string()
     .optional()
     .transform(v => (v ? v.replace(/\/+$/, '') : undefined))
-    .refine(v => v === undefined || /^https:\/\//i.test(v) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(v), 'WEBMAIL_URL debe empezar con https:// (la contraseña del buzón viaja por ahí)'),
+    .refine(v => v === undefined || /^https:\/\//i.test(v) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(v), t('WEBMAIL_URL debe empezar con https:// (la contraseña del buzón viaja por ahí)', 'WEBMAIL_URL must start with https:// (the mailbox password is sent there)')),
   // A quién puede reenviar una regla: direcciones o dominios separados por coma. Vacío = las reglas de reenviar están apagadas.
   FORWARD_RULE_ALLOW: z.string().default(''),
   RULES_INTERVAL_MIN: z.coerce.number().int().min(1).max(1440).default(2) // cada cuántos minutos se revisa la entrada para las reglas del MCP
@@ -62,7 +70,7 @@ const schema = z.object({
 
 const parsed = schema.safeParse(process.env);
 if (!parsed.success) {
-  console.error('Configuración incompleta en .env:');
+  console.error(t('Configuración incompleta en .env:', 'Incomplete configuration in .env:'));
   for (const issue of parsed.error.issues) console.error(`  - ${issue.path.join('.')}: ${issue.message}`);
   process.exit(1);
 }

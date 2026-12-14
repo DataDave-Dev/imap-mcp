@@ -4,6 +4,7 @@ import type { AddressObject, ParsedMail } from 'mailparser';
 import nodemailer from 'nodemailer';
 import MailComposer, { type MailComposerOptions } from 'nodemailer/lib/mail-composer';
 import { config } from './config.js';
+import { t } from './i18n.js';
 import { escapeHtml } from './auth.js';
 import { withClient, withFolder, loadMessage } from './imap.js';
 
@@ -15,7 +16,7 @@ const SENT_NAMES = ['sent', 'inbox.sent', 'sent items', 'sent messages', 'enviad
 const TRASH_NAMES = ['trash', 'inbox.trash', 'deleted items', 'deleted messages', 'papelera', 'inbox.papelera', 'elementos eliminados'];
 
 export function assertWritable() {
-  if (config.readOnly) throw new Error('El servidor está en modo solo lectura (READ_ONLY=true).');
+  if (config.readOnly) throw new Error(t('El servidor está en modo solo lectura (READ_ONLY=true).', 'The server is in read-only mode (READ_ONLY=true).'));
 }
 
 export const findTrash = (client: ImapFlow) => findSpecial(client, '\\Trash', config.trashFolder, TRASH_NAMES);
@@ -48,7 +49,7 @@ function smtp() {
 export function emails(list?: string[]): string[] {
   const out = (list ?? []).map(s => s.trim()).filter(Boolean);
   for (const e of out) {
-    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(e.replace(/^.*<([^>]+)>\s*$/, '$1'))) throw new Error(`Dirección no válida: ${e}`);
+    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(e.replace(/^.*<([^>]+)>\s*$/, '$1'))) throw new Error(t(`Dirección no válida: ${e}`, `Invalid address: ${e}`));
   }
   return out;
 }
@@ -59,7 +60,7 @@ async function sendAndSave(opts: MailComposerOptions, idPrefix = '') {
   const mail = { ...opts, from: fromAddress(), messageId, date: new Date() };
   const raw: Buffer = await new MailComposer(mail).compile().build();
   const toList = ([] as string[]).concat((opts.to as string[]) ?? [], (opts.cc as string[]) ?? [], (opts.bcc as string[]) ?? []);
-  if (toList.length === 0) throw new Error('Falta al menos un destinatario.');
+  if (toList.length === 0) throw new Error(t('Falta al menos un destinatario.', 'At least one recipient is required.'));
 
   const info = await smtp().sendMail({ envelope: { from: config.imap.user, to: toList }, raw });
 
@@ -68,13 +69,13 @@ async function sendAndSave(opts: MailComposerOptions, idPrefix = '') {
     try {
       guardado = await withClient(async client => {
         const sent = await findSpecial(client, '\\Sent', config.sentFolder, SENT_NAMES);
-        if (!sent) return 'no encontré la carpeta Enviados (ponla en SENT_FOLDER)';
+        if (!sent) return t('no encontré la carpeta Enviados (ponla en SENT_FOLDER)', 'could not find the Sent folder (set it in SENT_FOLDER)');
         await client.append(sent, raw, ['\\Seen']);
         return sent;
       });
     } catch (e) {
-      console.warn('No se pudo guardar copia en Enviados:', e);
-      guardado = `no se pudo guardar copia: ${e instanceof Error ? e.message : e}`;
+      console.warn(t('No se pudo guardar copia en Enviados:', 'Could not save a copy in Sent:'), e);
+      guardado = t(`no se pudo guardar copia: ${e instanceof Error ? e.message : e}`, `could not save a copy: ${e instanceof Error ? e.message : e}`);
     }
   }
   return { enviado: true, message_id: messageId, aceptados: info.accepted, rechazados: info.rejected, copia_en: guardado };
@@ -84,13 +85,13 @@ const addrs = (v?: AddressObject | AddressObject[]) =>
   (v ? (Array.isArray(v) ? v : [v]) : []).flatMap(a => a.value).filter(x => x.address).map(x => x.address!.toLowerCase());
 const addrText = (v?: AddressObject | AddressObject[]) => (v ? (Array.isArray(v) ? v.map(x => x.text).join(', ') : v.text) : '');
 
-const fmtDate = (d?: Date) => (d ? d.toLocaleString('es-MX', { timeZoneName: 'short' }) : ''); // zona de la máquina (variable TZ)
-const CORTADO = 'El original pesa más de 20 MB; el texto citado puede estar incompleto.';
+const fmtDate = (d?: Date) => (d ? d.toLocaleString(t('es-MX', 'en-US'), { timeZoneName: 'short' }) : ''); // zona de la máquina (variable TZ)
+const CORTADO = t('El original pesa más de 20 MB; el texto citado puede estar incompleto.', 'The original is larger than 20 MB; the quoted text may be incomplete.');
 
 function quote(orig: ParsedMail): string {
   const when = fmtDate(orig.date);
   const body = (orig.text ?? '').trim().split('\n').map(l => `> ${l}`).join('\n');
-  return `\n\nEl ${when}, ${addrText(orig.from)} escribió:\n${body}`;
+  return t(`\n\nEl ${when}, ${addrText(orig.from)} escribió:\n${body}`, `\n\nOn ${when}, ${addrText(orig.from)} wrote:\n${body}`);
 }
 
 export type SendParams = { para: string[]; cc?: string[]; cco?: string[]; asunto: string; cuerpo: string; html?: string };
@@ -160,7 +161,7 @@ export async function replyEmail(p: {
   });
   // Marca el original como contestado, como hace Outlook.
   await withFolder(p.carpeta, c => c.messageFlagsAdd(String(p.uid), ['\\Answered'], { uid: true }), false).catch(e =>
-    console.warn('No se pudo marcar como contestado:', e instanceof Error ? e.message : e)
+    console.warn(t('No se pudo marcar como contestado:', 'Could not mark as answered:'), e instanceof Error ? e.message : e)
   );
   return { ...result, para: to, cc, aviso: cortado ? CORTADO : undefined };
 }
@@ -169,14 +170,14 @@ export async function forwardEmail(p: { carpeta: string; uid: number; para: stri
   assertWritable();
   const { parsed: orig, cortado } = await withFolder(p.carpeta, c => loadMessage(c, p.uid, p.carpeta));
   if (cortado && p.incluir_adjuntos !== false) {
-    throw new Error('El correo pesa más de 20 MB; no puedo reenviarlo con adjuntos sin cortarlos. Reenvíalo desde Outlook o usa incluir_adjuntos: false.');
+    throw new Error(t('El correo pesa más de 20 MB; no puedo reenviarlo con adjuntos sin cortarlos. Reenvíalo desde Outlook o usa incluir_adjuntos: false.', 'The email is larger than 20 MB; it cannot be forwarded with attachments without cutting them off. Forward it from your mail client or use incluir_adjuntos: false.'));
   }
   const header = [
-    '---------- Mensaje reenviado ----------',
-    `De: ${addrText(orig.from)}`,
-    `Fecha: ${fmtDate(orig.date)}`,
-    `Asunto: ${orig.subject ?? ''}`,
-    `Para: ${addrText(orig.to)}`,
+    t('---------- Mensaje reenviado ----------', '---------- Forwarded message ----------'),
+    t(`De: ${addrText(orig.from)}`, `From: ${addrText(orig.from)}`),
+    t(`Fecha: ${fmtDate(orig.date)}`, `Date: ${fmtDate(orig.date)}`),
+    t(`Asunto: ${orig.subject ?? ''}`, `Subject: ${orig.subject ?? ''}`),
+    t(`Para: ${addrText(orig.to)}`, `To: ${addrText(orig.to)}`),
     orig.cc ? `CC: ${addrText(orig.cc)}` : ''
   ]
     .filter(Boolean)
@@ -201,8 +202,8 @@ export async function forwardEmail(p: { carpeta: string; uid: number; para: stri
 /** Pregunta al servidor cuáles de los uid pedidos existen: los conteos que se reportan salen de aquí, no de lo pedido. */
 export async function existingUids(client: ImapFlow, uids: number[], carpeta: string): Promise<number[]> {
   const found = await client.search({ uid: uids.join(',') }, { uid: true });
-  if (!Array.isArray(found)) throw new Error('El servidor rechazó la consulta de uid.');
-  if (found.length === 0) throw new Error(`Ninguno de esos uid existe en ${carpeta}. Vuelve a buscar: los uid cambian al mover un correo.`);
+  if (!Array.isArray(found)) throw new Error(t('El servidor rechazó la consulta de uid.', 'The server rejected the uid query.'));
+  if (found.length === 0) throw new Error(t(`Ninguno de esos uid existe en ${carpeta}. Vuelve a buscar: los uid cambian al mover un correo.`, `None of those uids exist in ${carpeta}. Search again: uids change when an email is moved.`));
   return found;
 }
 export const missing = (asked: number[], found: number[]) => {
@@ -213,7 +214,7 @@ export const missing = (asked: number[], found: number[]) => {
 /** Sin UIDPLUS, borrar purga TODOS los correos marcados \Deleted de la carpeta; sin MOVE, mover se emula con ese borrado. */
 export function assertSafeExpunge(client: ImapFlow, viaMove: boolean) {
   if (client.capabilities.has('UIDPLUS') || (viaMove && client.capabilities.has('MOVE'))) return;
-  throw new Error('El servidor de correo no soporta UIDPLUS ni MOVE: mover o borrar aquí eliminaría también otros correos marcados para borrar. Hazlo desde Outlook.');
+  throw new Error(t('El servidor de correo no soporta UIDPLUS ni MOVE: mover o borrar aquí eliminaría también otros correos marcados para borrar. Hazlo desde Outlook.', 'The mail server supports neither UIDPLUS nor MOVE: moving or deleting here would also remove other emails marked for deletion. Do it from your mail client.'));
 }
 
 export async function moveEmail(p: { carpeta: string; uids: number[]; destino: string }) {
@@ -224,7 +225,7 @@ export async function moveEmail(p: { carpeta: string; uids: number[]; destino: s
       const found = await existingUids(client, p.uids, p.carpeta);
       assertSafeExpunge(client, true);
       const res = await client.messageMove(found.join(','), p.destino, { uid: true });
-      if (!res) throw new Error('El servidor no movió los correos.');
+      if (!res) throw new Error(t('El servidor no movió los correos.', 'The server did not move the emails.'));
       return {
         movidos: found.length,
         no_encontrados: missing(p.uids, found),
@@ -239,14 +240,14 @@ export async function moveEmail(p: { carpeta: string; uids: number[]; destino: s
 
 export async function markEmail(p: { carpeta: string; uids: number[]; leido?: boolean; destacado?: boolean }) {
   assertWritable();
-  if (p.leido === undefined && p.destacado === undefined) throw new Error('Indica leido y/o destacado.');
+  if (p.leido === undefined && p.destacado === undefined) throw new Error(t('Indica leido y/o destacado.', 'Specify leido (read) and/or destacado (flagged).'));
   return withFolder(
     p.carpeta,
     async client => {
       const found = await existingUids(client, p.uids, p.carpeta);
       const range = found.join(',');
       const ok = async (done: Promise<boolean>) => {
-        if (!(await done)) throw new Error('El servidor no marcó los correos.');
+        if (!(await done)) throw new Error(t('El servidor no marcó los correos.', 'The server did not mark the emails.'));
       };
       if (p.leido === true) await ok(client.messageFlagsAdd(range, ['\\Seen'], { uid: true }));
       if (p.leido === false) await ok(client.messageFlagsRemove(range, ['\\Seen'], { uid: true }));
@@ -266,18 +267,18 @@ export async function deleteEmail(p: { carpeta: string; uids: number[]; permanen
     const lock = await client.getMailboxLock(p.carpeta);
     try {
       if (p.permanente) {
-        if (!inTrash) throw new Error('Solo se borra para siempre desde la Papelera. Primero bórralo sin "permanente".');
+        if (!inTrash) throw new Error(t('Solo se borra para siempre desde la Papelera. Primero bórralo sin "permanente".', 'Permanent deletion only works from the Trash. Delete it without "permanente" first.'));
         const found = await existingUids(client, p.uids, p.carpeta);
         assertSafeExpunge(client, false);
-        if (!(await client.messageDelete(found.join(','), { uid: true }))) throw new Error('El servidor no borró los correos.');
+        if (!(await client.messageDelete(found.join(','), { uid: true }))) throw new Error(t('El servidor no borró los correos.', 'The server did not delete the emails.'));
         return { borrados_para_siempre: found.length, no_encontrados: missing(p.uids, found) };
       }
-      if (!trash) throw new Error('No encontré la Papelera. Pon su nombre en TRASH_FOLDER (usa list_folders para verlo).');
-      if (inTrash) return { aviso: 'Ya están en la Papelera. Para borrarlos para siempre usa permanente: true.' };
+      if (!trash) throw new Error(t('No encontré la Papelera. Pon su nombre en TRASH_FOLDER (usa list_folders para verlo).', 'Could not find the Trash folder. Set its name in TRASH_FOLDER (use list_folders to see it).'));
+      if (inTrash) return { aviso: t('Ya están en la Papelera. Para borrarlos para siempre usa permanente: true.', 'They are already in the Trash. To delete them permanently use permanente: true.') };
       const found = await existingUids(client, p.uids, p.carpeta);
       assertSafeExpunge(client, true);
       const res = await client.messageMove(found.join(','), trash, { uid: true });
-      if (!res) throw new Error('El servidor no movió los correos a la Papelera.');
+      if (!res) throw new Error(t('El servidor no movió los correos a la Papelera.', 'The server did not move the emails to the Trash.'));
       return {
         enviados_a_papelera: found.length,
         no_encontrados: missing(p.uids, found),
@@ -302,7 +303,7 @@ const MAX_FOLDER_NAME = 200;
 
 export function folderName(v: string): string {
   const name = v.trim();
-  if (!name || name.length > MAX_FOLDER_NAME || /[\u0000-\u001f\u007f]/.test(name)) throw new Error('Nombre de carpeta no válido.');
+  if (!name || name.length > MAX_FOLDER_NAME || /[\u0000-\u001f\u007f]/.test(name)) throw new Error(t('Nombre de carpeta no válido.', 'Invalid folder name.'));
   return name;
 }
 
@@ -322,8 +323,8 @@ const inside = (boxes: ListResponse[], box: ListResponse) => boxes.filter(b => b
 export function assertFolderEditable(boxes: ListResponse[], carpeta: string, prefix = ''): ListResponse {
   const wanted = withPrefix(carpeta, prefix);
   const found = boxes.find(b => b.path === carpeta) ?? boxes.find(b => b.path === wanted) ?? (isInbox(carpeta) ? boxes.find(b => isInbox(b.path)) : undefined);
-  if (!found) throw new Error(`No existe la carpeta ${carpeta}. Usa list_folders para ver los nombres exactos.`);
-  if (isSystemFolder(found, prefix)) throw new Error(`${found.path} es una carpeta del sistema: no se renombra ni se borra.`);
+  if (!found) throw new Error(t(`No existe la carpeta ${carpeta}. Usa list_folders para ver los nombres exactos.`, `Folder ${carpeta} does not exist. Use list_folders to see the exact names.`));
+  if (isSystemFolder(found, prefix)) throw new Error(t(`${found.path} es una carpeta del sistema: no se renombra ni se borra.`, `${found.path} is a system folder: it cannot be renamed or deleted.`));
   return found;
 }
 
@@ -334,7 +335,7 @@ export async function createFolder(p: { carpeta: string }): Promise<{ carpeta: s
   const carpeta = folderName(p.carpeta);
   return withClient(async client => {
     const res = await client.mailboxCreate(carpeta);
-    if (!res) throw new Error('El servidor no creó la carpeta.');
+    if (!res) throw new Error(t('El servidor no creó la carpeta.', 'The server did not create the folder.'));
     return { carpeta: res.path, creada: res.created };
   });
 }
@@ -347,17 +348,17 @@ export async function renameFolderOn(client: ImapFlow, carpeta: string, nuevoNom
   const box = assertFolderEditable(boxes, carpeta, prefix);
   const hijas = inside(boxes, box);
   const protegida = hijas.find(b => isSystemFolder(b, prefix));
-  if (protegida) throw new Error(`${box.path} contiene ${protegida.path}, que es una carpeta del sistema: no se renombra.`);
+  if (protegida) throw new Error(t(`${box.path} contiene ${protegida.path}, que es una carpeta del sistema: no se renombra.`, `${box.path} contains ${protegida.path}, which is a system folder: it cannot be renamed.`));
 
   const destino = withPrefix(nuevo, prefix);
-  if (boxes.some(b => sameFolder(b.path, destino))) throw new Error(`Ya existe una carpeta ${destino}.`);
+  if (boxes.some(b => sameFolder(b.path, destino))) throw new Error(t(`Ya existe una carpeta ${destino}.`, `Folder ${destino} already exists.`));
   const dentroDe = boxes.find(
     b => !isInbox(b.path) && isSystemFolder(b, prefix) && destino.toLowerCase().startsWith((b.path + (b.delimiter || '.')).toLowerCase())
   );
-  if (dentroDe) throw new Error(`No se mueve una carpeta dentro de ${dentroDe.path}: es del sistema y su contenido puede purgarse.`);
+  if (dentroDe) throw new Error(t(`No se mueve una carpeta dentro de ${dentroDe.path}: es del sistema y su contenido puede purgarse.`, `A folder cannot be moved inside ${dentroDe.path}: it is a system folder and its contents may be purged.`));
 
   const res = await client.mailboxRename(box.path, nuevo);
-  if (!res) throw new Error('El servidor no renombró la carpeta.');
+  if (!res) throw new Error(t('El servidor no renombró la carpeta.', 'The server did not rename the folder.'));
 
   // RENAME no mueve las suscripciones: sin esto Outlook y el webmail dejan de mostrar la carpeta.
   const sinSuscribir: string[] = [];
@@ -369,7 +370,7 @@ export async function renameFolderOn(client: ImapFlow, carpeta: string, nuevoNom
   return {
     de: res.path,
     a: res.newPath,
-    aviso: sinSuscribir.length ? `Renombrada, pero no se pudo suscribir ${sinSuscribir.join(', ')}: puede no verse en Outlook hasta suscribirla a mano.` : undefined
+    aviso: sinSuscribir.length ? t(`Renombrada, pero no se pudo suscribir ${sinSuscribir.join(', ')}: puede no verse en Outlook hasta suscribirla a mano.`, `Renamed, but could not subscribe ${sinSuscribir.join(', ')}: it may not show up in your mail client until you subscribe to it manually.`) : undefined
   };
 }
 
@@ -391,9 +392,9 @@ export async function deleteFolderOn(client: ImapFlow, p: DeleteFolderParams): P
   const boxes = await client.list();
   const box = assertFolderEditable(boxes, p.carpeta, prefixOf(client));
   const hijas = inside(boxes, box).map(b => b.path);
-  if (hijas.length) throw new Error(`${box.path} tiene subcarpetas (${hijas.join(', ')}). Borra o mueve primero esas.`);
+  if (hijas.length) throw new Error(t(`${box.path} tiene subcarpetas (${hijas.join(', ')}). Borra o mueve primero esas.`, `${box.path} has subfolders (${hijas.join(', ')}). Delete or move those first.`));
   const status = await client.status(box.path, { messages: true });
-  if (!status || status.messages === undefined) throw new Error(`El servidor no dijo cuántos correos hay en ${box.path}; no se borró.`);
+  if (!status || status.messages === undefined) throw new Error(t(`El servidor no dijo cuántos correos hay en ${box.path}; no se borró.`, `The server did not say how many emails are in ${box.path}; it was not deleted.`));
   const correos = status.messages;
   if (!p.confirmar) {
     return {
@@ -401,14 +402,15 @@ export async function deleteFolderOn(client: ImapFlow, p: DeleteFolderParams): P
       carpeta: box.path,
       correos,
       aviso:
-        `No se borró nada. ${box.path} tiene ${correos} correos que se perderían para siempre (no van a la Papelera). ` +
-        `Si el usuario lo confirma, repite con confirmar: true y correos_esperados: ${correos}.`
+        t(`No se borró nada. ${box.path} tiene ${correos} correos que se perderían para siempre (no van a la Papelera). ` +
+        `Si el usuario lo confirma, repite con confirmar: true y correos_esperados: ${correos}.`, `Nothing was deleted. ${box.path} has ${correos} emails that would be lost permanently (they do not go to the Trash). ` +
+        `If the user confirms, repeat with confirmar: true and correos_esperados: ${correos}.`)
     };
   }
   if (p.correos_esperados !== correos) {
-    throw new Error(`No se borró: ${box.path} tiene ${correos} correos y se esperaban ${p.correos_esperados ?? 'sin indicar'}. Dile al usuario el número actual y vuelve a confirmar.`);
+    throw new Error(t(`No se borró: ${box.path} tiene ${correos} correos y se esperaban ${p.correos_esperados ?? 'sin indicar'}. Dile al usuario el número actual y vuelve a confirmar.`, `Not deleted: ${box.path} has ${correos} emails but the expected count was ${p.correos_esperados ?? 'not given'}. Tell the user the current number and confirm again.`));
   }
-  if (!(await client.mailboxDelete(box.path))) throw new Error('El servidor no borró la carpeta.');
+  if (!(await client.mailboxDelete(box.path))) throw new Error(t('El servidor no borró la carpeta.', 'The server did not delete the folder.'));
   await client.mailboxUnsubscribe(box.path); // que no quede como carpeta fantasma en Outlook
   return { borrada: true, carpeta: box.path, correos_borrados: correos };
 }
