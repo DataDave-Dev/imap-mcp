@@ -1,0 +1,27 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.DataDave-Dev/imap-mcp",
+  "title": "Email over IMAP and SMTP",
+  "description": "Search, read, send and organize email over IMAP/SMTP, with cPanel rules. English and Spanish.",
+  "repository": {
+    "url": "https://github.com/DataDave-Dev/imap-mcp",
+    "source": "github"
+  },
+  "version": "1.5.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "imap-smtp-mcp",
+      "version": "1.5.0",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        { "name": "IMAP_HOST", "description": "IMAP server, e.g. mail.example.com", "isRequired": true, "format": "string" },
+        { "name": "IMAP_USER", "description": "Mailbox user, usually the full email address", "isRequired": true, "format": "string" },
+        { "name": "IMAP_PASS", "description": "Mailbox password or app password", "isRequired": true, "isSecret": true, "format": "string" },
+        { "name": "SMTP_HOST", "description": "SMTP server, if different from IMAP_HOST", "format": "string" },
+        { "name": "READ_ONLY", "description": "true removes every tool that sends, changes or deletes", "format": "boolean", "default": "false" },
+        { "name": "MCP_LANG", "description": "Language of tools and messages / Idioma", "format": "string", "choices": ["es", "en"], "default": "es" }
+      ]
+    }
+  ]
+}
