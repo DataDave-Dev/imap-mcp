@@ -1,0 +1,31 @@
+name: Bug report / Reporte de error
+description: Something doesn't work / Algo no funciona
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Remove passwords, tokens, addresses and email content. / Quita contraseñas, tokens, direcciones y contenido de correos."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect? / ¿Qué pasó y qué esperabas?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Pasos para repetirlo
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment / Entorno
+      placeholder: imap-mcp 1.3.0, Node 22, Windows 11, cPanel
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      render: text

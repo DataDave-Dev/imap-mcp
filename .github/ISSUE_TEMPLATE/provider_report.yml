@@ -1,0 +1,22 @@
+name: Provider report / Reporte de proveedor
+description: Tell us whether it works with your mail provider / Cuéntanos si funciona con tu proveedor
+title: "Provider: "
+body:
+  - type: input
+    id: provider
+    attributes:
+      label: Mail provider / Proveedor de correo
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What worked and what didn't? / ¿Qué funcionó y qué no?
+      description: Reading, sending, moving, deleting, Sent and Trash folders. / Leer, enviar, mover, borrar, carpetas Enviados y Papelera.
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: Settings needed (no passwords) / Ajustes necesarios (sin contraseñas)
+      placeholder: Ports, SENT_FOLDER, TRASH_FOLDER...
