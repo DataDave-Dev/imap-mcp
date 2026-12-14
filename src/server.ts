@@ -37,7 +37,7 @@ const asError = (e: unknown) => ({
 });
 
 function buildMcpServer(): McpServer {
-  const server = new McpServer({ name: 'correo-imap', version: '1.3.0' });
+  const server = new McpServer({ name: 'correo-imap', version: '1.4.0' });
   const ro = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 
   server.registerTool(

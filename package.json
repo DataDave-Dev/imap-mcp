@@ -1,6 +1,6 @@
 {
   "name": "imap-mcp",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Servidor MCP para leer y administrar correo por IMAP y SMTP",
   "main": "dist/server.js",
   "scripts": {
@@ -11,8 +11,22 @@
     "new-secret": "node -e \"console.log(require('crypto').randomBytes(24).toString('base64url'))\"",
     "nuevo-secreto": "npm run -s new-secret"
   },
-  "keywords": ["mcp", "mcp-server", "model-context-protocol", "imap", "smtp", "email", "claude", "oauth", "cpanel", "self-hosted"],
-  "repository": { "type": "git", "url": "git+https://github.com/DataDave-Dev/imap-mcp.git" },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "imap",
+    "smtp",
+    "email",
+    "claude",
+    "oauth",
+    "cpanel",
+    "self-hosted"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DataDave-Dev/imap-mcp.git"
+  },
   "author": "DataDave-Dev",
   "license": "MIT",
   "dependencies": {
