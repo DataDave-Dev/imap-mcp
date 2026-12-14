@@ -69,7 +69,7 @@ Los textos de las herramientas, los mensajes y la página de autorización salen
 | `list_folders` | Lista las carpetas con total de correos y no leídos |
 | `search_emails` | Busca por texto, remitente, destinatario, asunto, fechas, no leídos o con adjuntos (más recientes primero). Con adjuntos revisa los 2000 correos más recientes y avisa si quedaron más sin revisar |
 | `read_email` | Lee un correo completo: encabezados, cuerpo en texto y lista de adjuntos. No lo marca como leído |
-| `send_email` | Envía un correo nuevo (para, cc, cco) y guarda copia en Enviados |
+| `send_email` | Envía un correo nuevo (para, cc, cco, adjuntos) y guarda copia en Enviados |
 | `reply_email` | Contesta en el mismo hilo, al remitente o a todos, citando el original, y lo marca como contestado. Si el original lo enviaste tú, va a sus destinatarios |
 | `forward_email` | Reenvía un correo con su formato y sus adjuntos |
 | `move_email` | Mueve correos a otra carpeta |
@@ -258,8 +258,8 @@ Sin token debe responder `401`. Deja `STATIC_TOKEN` vacío cuando no lo uses: qu
 - De un correo de más de 20 MB solo se lee el principio: `read_email` lo avisa, contestar sigue funcionando y reenviarlo con adjuntos responde error (para no mandar archivos cortados).
 - `search_emails` con `con_adjuntos`: `coincidencias` cuenta solo los que tienen adjunto entre los revisados, y las imágenes incrustadas en el cuerpo (logos de firma) no cuentan como adjunto. En carpetas grandes tarda más.
 - Las fechas de citas y reenvíos salen en la zona horaria de la máquina; se cambia con la variable `TZ` en `.env`.
-- Adjuntar archivos nuevos al enviar no está incluido; reenviar sí conserva los adjuntos del original.
-- Archivos: `src/config.ts` (lee `.env`), `src/imap.ts` (búsqueda y lectura), `src/actions.ts` (enviar, contestar, mover, marcar, borrar), `src/auth.ts` (OAuth y página de contraseña), `src/tools.ts` (herramientas), `src/server.ts` (servidor HTTP), `src/stdio.ts` (modo `npx`).
+- Al enviar o contestar se pueden adjuntar hasta 10 archivos (20 MB en total): un texto que escriba Claude (p. ej. un CSV), un adjunto de otro correo o un archivo de tu máquina. Para esto último pon en `ATTACH_DIR` la ruta completa de una carpeta aparte: Claude puede enviar todo lo que haya ahí y nada de fuera, ni archivos ocultos ni enlaces que salgan de ella. Vacío = apagado.
+- Archivos: `src/config.ts` (lee `.env`), `src/imap.ts` (búsqueda y lectura), `src/actions.ts` (enviar, contestar, mover, marcar, borrar), `src/auth.ts` (OAuth y página de contraseña), `src/tools.ts` (herramientas), `src/server.ts` (servidor HTTP), `src/stdio.ts` (modo `npx`), `src/attachments.ts` (adjuntos).
 
 ## Contribuir
 

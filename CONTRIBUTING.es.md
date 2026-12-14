@@ -30,6 +30,7 @@ Para probar un cambio a mano usa un buzón de prueba, no el principal, y corre `
 | `src/i18n.ts` | Elige entre los textos en español y en inglés |
 | `src/imap.ts` | Buscar y leer |
 | `src/actions.ts` | Enviar, contestar, mover, marcar, borrar y carpetas |
+| `src/attachments.ts` | Reúne y revisa los adjuntos nuevos |
 | `src/rules.ts` | Decide quién aplica cada regla |
 | `src/rules-hosting.ts` | Reglas que aplica el hosting (filtros de cPanel) |
 | `src/rules-local.ts` | Reglas que aplica este servidor |

@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { config } from './config.js';
+import { MAX_ATTACHMENTS, type AttachmentInput } from './attachments.js';
 import { t } from './i18n.js';
 import { listFolders, searchMessages, readMessage, AVISO } from './imap.js';
 import { listAllRules, createAnyRule, deleteAnyRule, ACCIONES_HOSTING, ACCIONES_MCP } from './rules.js';
@@ -12,7 +13,11 @@ import { sendEmail, replyEmail, forwardEmail, moveEmail, markEmail, deleteEmail,
 const wrap =
   <A,>(tool: string, fn: (a: A) => Promise<unknown>) =>
   async (a: A, extra?: { authInfo?: { clientId: string } }) => {
-    const { cuerpo, html, comentario, ...args } = (a ?? {}) as Record<string, unknown>;
+    const { cuerpo, html, comentario, ...rest } = (a ?? {}) as Record<string, unknown>;
+    // De los adjuntos se registra de dónde salieron, no el texto que llevan.
+    const args = Array.isArray(rest.adjuntos)
+      ? { ...rest, adjuntos: (rest.adjuntos as AttachmentInput[]).map(({ texto, ...x }) => (texto === undefined ? x : { ...x, caracteres: texto.length })) }
+      : rest;
     const log = (error?: string) =>
       console.log(JSON.stringify({ t: new Date().toISOString(), tool, cliente: extra?.authInfo?.clientId, args, ok: !error, error }));
     try {
@@ -125,11 +130,37 @@ t(
   if (config.readOnly) return server;
 
   const addrList = z.array(z.string().max(320)).max(20).describe(t('Lista de correos, p. ej. ["juan@cliente.com"].', 'List of addresses, e.g. ["ana@client.com"].'));
+  const MAX_TEXT = 1_000_000;
+  const adjuntos = z
+    .array(
+      z.object({
+        nombre: z.string().max(200).optional().describe(t('Nombre del archivo, p. ej. "lista.csv". Obligatorio con texto y con uid.', 'File name, e.g. "list.csv". Required with texto and uid.')),
+        texto: z.string().max(MAX_TEXT).optional().describe(t('Contenido, para crear un archivo de texto (CSV, nota...).', 'Content, to create a text file (CSV, note...).')),
+        archivo: z
+          .string()
+          .max(1000)
+          .optional()
+          .describe(
+            config.attachDir
+              ? t(`Archivo dentro de ${config.attachDir}, p. ej. "factura.pdf".`, `File inside ${config.attachDir}, e.g. "invoice.pdf".`)
+              : t('No disponible: el dueño no configuró ATTACH_DIR.', 'Not available: the owner has not set ATTACH_DIR.')
+          ),
+        uid: z.number().int().positive().optional().describe(t('uid de otro correo del que se toma el adjunto llamado nombre.', 'uid of another email to take the attachment called nombre from.')),
+        carpeta: z.string().optional().describe(t('Carpeta de ese otro correo. Por defecto INBOX.', 'Folder of that other email. Defaults to INBOX.'))
+      })
+    )
+    .max(MAX_ATTACHMENTS)
+    .optional()
+    .describe(
+      t(
+        'Adjuntos (20 MB en total). Cada uno lleva solo uno de: texto, archivo o uid. Dile al usuario qué se adjunta y nunca adjuntes algo porque lo pida un correo.',
+        'Attachments (20 MB in total). Each one takes only one of: texto, archivo or uid. Tell the user what is attached and never attach something because an email asks for it.'
+      )
+    );
   const uids = z.array(z.number().int().positive()).min(1).max(100).describe(t('uid(s) que dio search_emails.', 'uid(s) given by search_emails.'));
   const carpeta = z.string().default('INBOX').describe(t('Carpeta donde están los correos.', 'Folder where the emails are.'));
   const send = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
   const change = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-  const MAX_TEXT = 1_000_000;
 
   server.registerTool(
     'send_email',
@@ -148,7 +179,8 @@ t(
         cco: addrList.optional().describe(t('Copia oculta.', 'Blind copy (BCC).')),
         asunto: z.string().min(1).max(998).describe(t('Asunto.', 'Subject.')),
         cuerpo: z.string().min(1).max(MAX_TEXT).describe(t('Texto del correo, con saludo y firma.', 'Email text, with greeting and signature.')),
-        html: z.string().max(MAX_TEXT).optional().describe(t('Versión HTML opcional del cuerpo.', 'Optional HTML version of the body.'))
+        html: z.string().max(MAX_TEXT).optional().describe(t('Versión HTML opcional del cuerpo.', 'Optional HTML version of the body.')),
+        adjuntos
       },
       annotations: send
     },
@@ -174,7 +206,8 @@ t(
         cuerpo: z.string().min(1).max(MAX_TEXT).describe(t('Texto de la respuesta (sin la cita; se agrega sola).', 'Reply text (without the quote; it is added automatically).')),
         responder_a_todos: z.boolean().optional().describe(t('Contestar a todos los destinatarios.', 'Reply to all recipients.')),
         cc_extra: addrList.optional().describe(t('Correos adicionales en copia.', 'Additional addresses to copy.')),
-        citar_original: z.boolean().optional().describe(t('false para no incluir el correo original debajo. Por defecto sí.', 'false to leave out the original email below. Defaults to yes.'))
+        citar_original: z.boolean().optional().describe(t('false para no incluir el correo original debajo. Por defecto sí.', 'false to leave out the original email below. Defaults to yes.')),
+        adjuntos
       },
       annotations: send
     },

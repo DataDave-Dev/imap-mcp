@@ -124,6 +124,8 @@ Claude on the web needs to reach the server over HTTPS. One option is [Tailscale
 | Folders | `create_folder`, `rename_folder`, `delete_folder` |
 | Rules | `create_rule`, `delete_rule` |
 
+New emails and replies can carry attachments: text Claude writes (such as a CSV), a file from another email, or a file from your computer. For the last one, set `ATTACH_DIR` to a dedicated folder. Claude can email anything in it, and nothing outside it.
+
 Descriptions, messages and the authorization page come in English and Spanish: set `MCP_LANG=en` or `MCP_LANG=es`. Parameter and result field names, such as `carpeta` (folder), are in Spanish in both; Claude handles them for you.
 
 ## Compatibility

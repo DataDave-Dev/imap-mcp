@@ -7,6 +7,7 @@ import { config } from './config.js';
 import { t } from './i18n.js';
 import { escapeHtml } from './auth.js';
 import { withClient, withFolder, loadMessage } from './imap.js';
+import { resolveAttachments, summary, type AttachmentInput } from './attachments.js';
 
 // Acciones que cambian algo: enviar, contestar, reenviar, mover, marcar y borrar.
 // - "Borrar" manda a la Papelera; borrar para siempre solo se permite desde la Papelera y pidiéndolo explícitamente.
@@ -94,11 +95,14 @@ function quote(orig: ParsedMail): string {
   return t(`\n\nEl ${when}, ${addrText(orig.from)} escribió:\n${body}`, `\n\nOn ${when}, ${addrText(orig.from)} wrote:\n${body}`);
 }
 
-export type SendParams = { para: string[]; cc?: string[]; cco?: string[]; asunto: string; cuerpo: string; html?: string };
+export type SendParams = { para: string[]; cc?: string[]; cco?: string[]; asunto: string; cuerpo: string; html?: string; adjuntos?: AttachmentInput[] };
 
 export async function sendEmail(p: SendParams) {
   assertWritable();
-  return sendAndSave({ to: emails(p.para), cc: emails(p.cc), bcc: emails(p.cco), subject: p.asunto, text: p.cuerpo, html: p.html });
+  const recipients = { to: emails(p.para), cc: emails(p.cc), bcc: emails(p.cco) };
+  const attachments = await resolveAttachments(p.adjuntos);
+  const result = await sendAndSave({ ...recipients, subject: p.asunto, text: p.cuerpo, html: p.html, attachments });
+  return { ...result, adjuntos: summary(attachments) };
 }
 
 export const replySubject = (s?: string) => (/^(re|aw):/i.test(s ?? '') ? s! : `Re: ${s ?? ''}`);
@@ -142,8 +146,10 @@ export async function replyEmail(p: {
   responder_a_todos?: boolean;
   cc_extra?: string[];
   citar_original?: boolean;
+  adjuntos?: AttachmentInput[];
 }) {
   assertWritable();
+  const attachments = await resolveAttachments(p.adjuntos);
   const { parsed: orig, cortado } = await withFolder(p.carpeta, c => loadMessage(c, p.uid, p.carpeta));
   const recipients = replyRecipients(orig, config.imap.user.toLowerCase(), p.responder_a_todos);
   const to = recipients.to;
@@ -157,13 +163,14 @@ export async function replyEmail(p: {
     subject: replySubject(orig.subject),
     text: p.cuerpo + (p.citar_original === false ? '' : quote(orig)),
     inReplyTo: orig.messageId,
-    references: refs
+    references: refs,
+    attachments
   });
   // Marca el original como contestado, como hace Outlook.
   await withFolder(p.carpeta, c => c.messageFlagsAdd(String(p.uid), ['\\Answered'], { uid: true }), false).catch(e =>
     console.warn(t('No se pudo marcar como contestado:', 'Could not mark as answered:'), e instanceof Error ? e.message : e)
   );
-  return { ...result, para: to, cc, aviso: cortado ? CORTADO : undefined };
+  return { ...result, para: to, cc, adjuntos: summary(attachments), aviso: cortado ? CORTADO : undefined };
 }
 
 export async function forwardEmail(p: { carpeta: string; uid: number; para: string[]; cc?: string[]; comentario?: string; incluir_adjuntos?: boolean }) {

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import { t } from './i18n.js';
 
@@ -40,6 +41,13 @@ const schema = z.object({
   TRASH_FOLDER: z.string().optional(), // si no se encuentra sola
 
   READ_ONLY: bool, // true = apaga enviar, contestar, reenviar, mover, marcar y borrar
+
+  // Carpeta de la que se pueden adjuntar archivos. Vacío = apagado. Absoluta: en modo stdio la carpeta actual puede ser cualquiera.
+  ATTACH_DIR: z
+    .string()
+    .optional()
+    .transform(v => v?.trim() || undefined)
+    .refine(v => v === undefined || isAbsolute(v), t('ATTACH_DIR debe ser una ruta completa (~ no se admite)', 'ATTACH_DIR must be a full path (~ is not supported)')),
 
   // Servidor
   PORT: z.coerce.number().int().positive().default(3000),
@@ -100,6 +108,7 @@ export const config = {
   sentFolder: env.SENT_FOLDER,
   trashFolder: env.TRASH_FOLDER,
   readOnly: env.READ_ONLY ?? false,
+  attachDir: env.ATTACH_DIR,
   port: env.PORT,
   host: env.HOST,
   publicUrl: env.PUBLIC_URL,

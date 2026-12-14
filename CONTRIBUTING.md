@@ -30,6 +30,7 @@ To try a change by hand, use a test mailbox rather than your main one, and run `
 | `src/i18n.ts` | Picks the Spanish or English text |
 | `src/imap.ts` | Search and read |
 | `src/actions.ts` | Send, reply, move, mark, delete, folders |
+| `src/attachments.ts` | Collects and checks new attachments |
 | `src/rules.ts` | Decides who applies each rule |
 | `src/rules-hosting.ts` | Rules applied by the host (cPanel filters) |
 | `src/rules-local.ts` | Rules applied by this server |
