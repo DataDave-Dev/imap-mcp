@@ -10,6 +10,10 @@
 
 Let Claude work with a regular IMAP/SMTP mailbox: search, read, reply, file, and set up rules. Self-hosted, with built-in OAuth, so you can add it to Claude on the web as a custom connector, or run it with one command on your own machine.
 
+![Claude finds three unread invoices and moves them to the Facturas folder, then drafts a reply and shows it before sending](https://raw.githubusercontent.com/DataDave-Dev/imap-mcp/main/demo/demo.gif)
+
+*A real session in Spanish with the [demo mailbox](https://github.com/DataDave-Dev/imap-mcp/tree/main/demo), with the waiting time cut out.*
+
 > "Find the unread invoices from this month and move them to Invoices."
 >
 > "Draft a reply to Ana's last email and show it to me before sending."

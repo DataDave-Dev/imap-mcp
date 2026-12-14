@@ -1,6 +1,6 @@
 {
   "name": "imap-smtp-mcp",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Servidor MCP de correo por IMAP y SMTP para Claude / IMAP and SMTP email MCP server for Claude",
   "scripts": {
     "build": "tsc",

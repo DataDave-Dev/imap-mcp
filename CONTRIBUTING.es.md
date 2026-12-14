@@ -16,7 +16,7 @@ npm test
 
 Las pruebas usan servidores de correo falsos en tu máquina. Nunca leen tu `.env` ni se conectan a un buzón real.
 
-Para probar un cambio a mano usa un buzón de prueba, no el principal, y corre `npm run dev`.
+Para probar un cambio a mano usa el [buzón de demostración](demo/README.md), que corre en tu máquina con correos inventados.
 
 ## Dónde está cada cosa
 

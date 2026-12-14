@@ -7,12 +7,12 @@
     "url": "https://github.com/DataDave-Dev/imap-mcp",
     "source": "github"
   },
-  "version": "1.5.0",
+  "version": "1.6.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "imap-smtp-mcp",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "transport": { "type": "stdio" },
       "environmentVariables": [
         { "name": "IMAP_HOST", "description": "IMAP server, e.g. mail.example.com", "isRequired": true, "format": "string" },
@@ -20,6 +20,7 @@
         { "name": "IMAP_PASS", "description": "Mailbox password or app password", "isRequired": true, "isSecret": true, "format": "string" },
         { "name": "SMTP_HOST", "description": "SMTP server, if different from IMAP_HOST", "format": "string" },
         { "name": "READ_ONLY", "description": "true removes every tool that sends, changes or deletes", "format": "boolean", "default": "false" },
+        { "name": "ATTACH_DIR", "description": "Full path of a dedicated folder files may be attached from. Empty = off", "format": "filepath" },
         { "name": "MCP_LANG", "description": "Language of tools and messages / Idioma", "format": "string", "choices": ["es", "en"], "default": "es" }
       ]
     }

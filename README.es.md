@@ -5,6 +5,10 @@ Español · **[English](README.md)**
 Servidor MCP que instalas tú y que conecta un buzón de correo con Claude: puede buscar, leer, enviar, contestar, reenviar, mover, marcar y borrar.
 Lee y organiza por IMAP y envía por SMTP, con los mismos datos que usa Outlook.
 
+![Claude encuentra tres facturas sin leer, las mueve a la carpeta Facturas y luego redacta una respuesta y la enseña antes de enviarla](https://raw.githubusercontent.com/DataDave-Dev/imap-mcp/main/demo/demo.gif)
+
+*Sesión real con el [buzón de demostración](https://github.com/DataDave-Dev/imap-mcp/tree/main/demo), sin los tiempos de espera.*
+
 ## Empieza rápido
 
 Necesitas Node 22 o más nuevo y los datos IMAP de tu buzón. Guárdalos en un archivo que solo tú puedas leer, por ejemplo `~/.imap-mcp.env`:

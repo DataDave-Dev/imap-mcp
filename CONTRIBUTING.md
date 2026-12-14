@@ -16,7 +16,7 @@ npm test
 
 The tests use fake mail servers on your machine. They never read your `.env` or connect to a real mailbox.
 
-To try a change by hand, use a test mailbox rather than your main one, and run `npm run dev`.
+To try a change by hand, use the [demo mailbox](demo/README.md), which runs on your machine with made-up emails.
 
 ## Where things are
 
