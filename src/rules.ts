@@ -38,8 +38,11 @@ function hostingAction(p: RuleInput): AccionHosting | undefined {
 export async function createAnyRule(p: RuleInput) {
   assertWritable();
   const hosting = hostingAction(p);
+  if (!hosting && !config.localRules) {
+    throw new Error(t('Las reglas de marcar, destacar y contestar están apagadas en este modo: necesitan el servidor siempre prendido.', 'Mark, flag and reply rules are off in this mode: they need the server to be always running.'));
+  }
   if (!hosting) return createRule({ ...p, accion: p.accion as AccionLocal });
-  if (hasLocalRule(p.nombre)) throw new Error(t(`Ya existe una regla llamada "${p.nombre.trim()}" (en el MCP). Usa otro nombre.`, `A rule named "${p.nombre.trim()}" already exists (in the MCP server). Use another name.`));
+  if (config.localRules && hasLocalRule(p.nombre)) throw new Error(t(`Ya existe una regla llamada "${p.nombre.trim()}" (en el MCP). Usa otro nombre.`, `A rule named "${p.nombre.trim()}" already exists (in the MCP server). Use another name.`));
   const condicion: Condicion = { de: p.de?.trim() || undefined, para: p.para?.trim() || undefined, asunto: p.asunto?.trim() || undefined };
   const steps = await stepsFor(hosting);
   await withWebmail(call => createHostRuleWith(call, p.nombre, condicion, steps));
@@ -52,20 +55,21 @@ export async function createAnyRule(p: RuleInput) {
 }
 
 export async function listAllRules() {
-  const local = listRules();
+  const local = config.localRules ? listRules() : { reglas: [] }; // apagadas: ni se crea la carpeta data
+  const mcp_revisa_cada_min = config.localRules ? config.rulesIntervalMin : undefined;
   try {
     const trash = await trashFolder().catch(() => undefined);
     const hosting = await withWebmail(call => listHostRules(trash, call));
-    return { reglas: [...hosting, ...local.reglas], mcp_revisa_cada_min: config.rulesIntervalMin };
+    return { reglas: [...hosting, ...local.reglas], mcp_revisa_cada_min };
   } catch (e) {
     // Las del MCP se muestran igual: que el webmail esté caído no debe esconderlas.
-    return { reglas: local.reglas, mcp_revisa_cada_min: config.rulesIntervalMin, aviso: t(`No pude leer las reglas del hosting: ${e instanceof Error ? e.message : e}`, `Could not read the host rules: ${e instanceof Error ? e.message : e}`) };
+    return { reglas: local.reglas, mcp_revisa_cada_min, aviso: t(`No pude leer las reglas del hosting: ${e instanceof Error ? e.message : e}`, `Could not read the host rules: ${e instanceof Error ? e.message : e}`) };
   }
 }
 
 export async function deleteAnyRule(p: { nombre: string; donde?: 'hosting' | 'mcp' }) {
   assertWritable();
-  if (p.donde === 'mcp' || (p.donde === undefined && hasLocalRule(p.nombre))) {
+  if (config.localRules && (p.donde === 'mcp' || (p.donde === undefined && hasLocalRule(p.nombre)))) {
     const r = deleteRule(p);
     // No se consulta el hosting para no depender del webmail al borrar una regla local; por si hubiera otra con el mismo nombre:
     return p.donde ? r : { ...r, aviso: t('Se borró la regla del MCP. Si list_rules muestra otra con el mismo nombre en el hosting, bórrala con donde: "hosting".', 'The MCP rule was deleted. If list_rules shows another one with the same name on the host, delete it with donde: "hosting".') };

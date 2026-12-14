@@ -22,7 +22,9 @@ Para probar un cambio a mano usa un buzón de prueba, no el principal, y corre `
 
 | Archivo | Qué hace |
 | --- | --- |
-| `src/server.ts` | Rutas y definición de las herramientas MCP |
+| `src/tools.ts` | Herramientas MCP, iguales en los dos modos |
+| `src/server.ts` | Servidor HTTP (`npm start`) |
+| `src/stdio.ts` | Modo stdio (`npx imap-smtp-mcp`) |
 | `src/auth.ts` | OAuth y página de contraseña |
 | `src/config.ts` | Lee y valida `.env` |
 | `src/i18n.ts` | Elige entre los textos en español y en inglés |

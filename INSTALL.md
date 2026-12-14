@@ -2,7 +2,7 @@
 
 English · **[Español](README.es.md#instalación-en-windows)**
 
-First get it working locally with the [README](README.md#try-it-locally). This guide keeps it running after a reboot and makes it reachable from Claude on the web.
+First get it working locally with the [README](README.md#run-it-as-a-server). This guide keeps it running after a reboot and makes it reachable from Claude on the web.
 
 If the mailbox belongs to a company, check with whoever manages it first: its email will pass through this server and Claude.
 

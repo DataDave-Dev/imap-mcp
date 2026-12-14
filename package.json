@@ -1,15 +1,15 @@
 {
-  "name": "imap-mcp",
-  "version": "1.4.0",
-  "description": "Servidor MCP para leer y administrar correo por IMAP y SMTP",
-  "main": "dist/server.js",
+  "name": "imap-smtp-mcp",
+  "version": "1.5.0",
+  "description": "Servidor MCP de correo por IMAP y SMTP para Claude / IMAP and SMTP email MCP server for Claude",
   "scripts": {
     "build": "tsc",
     "start": "node dist/server.js",
     "dev": "tsx src/server.ts",
     "test": "node --import tsx --test \"test/*.test.ts\"",
     "new-secret": "node -e \"console.log(require('crypto').randomBytes(24).toString('base64url'))\"",
-    "nuevo-secreto": "npm run -s new-secret"
+    "nuevo-secreto": "npm run -s new-secret",
+    "prepublishOnly": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && npm run build && npm test"
   },
   "keywords": [
     "mcp",
@@ -46,8 +46,19 @@
     "typescript": "^7.0.2"
   },
   "type": "module",
-  "private": true,
   "engines": {
     "node": ">=22"
-  }
+  },
+  "mcpName": "io.github.DataDave-Dev/imap-mcp",
+  "bin": {
+    "imap-smtp-mcp": "dist/stdio.js"
+  },
+  "files": [
+    "dist",
+    "README.es.md",
+    "INSTALL.md",
+    "SECURITY.md",
+    "SECURITY.es.md"
+  ],
+  "homepage": "https://github.com/DataDave-Dev/imap-mcp#readme"
 }

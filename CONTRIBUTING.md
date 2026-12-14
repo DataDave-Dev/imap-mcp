@@ -22,7 +22,9 @@ To try a change by hand, use a test mailbox rather than your main one, and run `
 
 | File | What it does |
 | --- | --- |
-| `src/server.ts` | Routes and MCP tool definitions |
+| `src/tools.ts` | MCP tool definitions, shared by both modes |
+| `src/server.ts` | HTTP server (`npm start`) |
+| `src/stdio.ts` | stdio mode (`npx imap-smtp-mcp`) |
 | `src/auth.ts` | OAuth and the password page |
 | `src/config.ts` | Reads and validates `.env` |
 | `src/i18n.ts` | Picks the Spanish or English text |

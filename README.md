@@ -6,7 +6,9 @@
 
 **[Español](README.es.md)** · English
 
-Let Claude work with a regular IMAP/SMTP mailbox: search, read, reply, file, and set up rules. Self-hosted, with built-in OAuth, so you can add it to Claude on the web as a custom connector or run it on your own machine with Claude Code.
+> **¿Hablas español?** La [guía completa](README.es.md) está en tu idioma, y las herramientas también.
+
+Let Claude work with a regular IMAP/SMTP mailbox: search, read, reply, file, and set up rules. Self-hosted, with built-in OAuth, so you can add it to Claude on the web as a custom connector, or run it with one command on your own machine.
 
 > "Find the unread invoices from this month and move them to Invoices."
 >
@@ -21,11 +23,45 @@ Let Claude work with a regular IMAP/SMTP mailbox: search, read, reply, file, and
 - **Careful with your mail.** Delete goes to Trash. Deleting a folder takes a second call with the exact number of emails that would be lost. Forwarding rules are off until you allow specific destinations.
 - **Read-only switch.** `READ_ONLY=true` removes every tool that writes.
 - **English and Spanish.** One setting switches the tools, messages and sign-in page.
-- **Small.** About 2,000 lines of TypeScript, no database, and tests that never touch a real mailbox.
+- **Small.** About 2,100 lines of TypeScript, no database, and tests that never touch a real mailbox.
 
-## Try it locally
+## Quick start
 
-You need Node 22 or newer and your mailbox's IMAP details. No domain or tunnel required.
+You need Node 22 or newer and your mailbox's IMAP details. Save them in a file only you can read, such as `~/.imap-mcp.env`:
+
+```ini
+IMAP_HOST=mail.example.com
+IMAP_USER=you@example.com
+IMAP_PASS="your-password"
+MCP_LANG=en
+```
+
+```sh
+chmod 600 ~/.imap-mcp.env
+claude mcp add email -s user -e DOTENV_CONFIG_PATH="$HOME/.imap-mcp.env" -- npx -y imap-smtp-mcp
+```
+
+For Claude Desktop and other clients, use this configuration with the full path to your file:
+
+```json
+{
+  "mcpServers": {
+    "email": {
+      "command": "npx",
+      "args": ["-y", "imap-smtp-mcp"],
+      "env": { "DOTENV_CONFIG_PATH": "/home/you/.imap-mcp.env" }
+    }
+  }
+}
+```
+
+**Claude can send and delete real email from the start.** Keep the tools that write on "always ask", or add `READ_ONLY=true` to the file to begin with reading only. SMTP uses the same host and login unless you set the `SMTP_*` values in [.env.example](https://github.com/DataDave-Dev/imap-mcp/blob/main/.env.example).
+
+Rules that mark, flag or reply need a server that is always running, so they are only available in the mode below.
+
+## Run it as a server
+
+Use this mode to connect from Claude on the web or to have every kind of rule.
 
 ```sh
 git clone https://github.com/DataDave-Dev/imap-mcp.git

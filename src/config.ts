@@ -21,11 +21,11 @@ const schema = z.object({
     .pipe(z.enum(['es', 'en'], 'usa es o en / use es or en').optional()),
 
   // Correo
-  IMAP_HOST: z.string().min(1, t('Falta IMAP_HOST', 'IMAP_HOST is missing')),
+  IMAP_HOST: z.string(t('Falta IMAP_HOST', 'IMAP_HOST is missing')).min(1, t('Falta IMAP_HOST', 'IMAP_HOST is missing')),
   IMAP_PORT: z.coerce.number().int().positive().default(993),
   IMAP_SECURE: bool, // true = TLS directo (993). false = STARTTLS (143)
-  IMAP_USER: z.string().min(1, t('Falta IMAP_USER', 'IMAP_USER is missing')),
-  IMAP_PASS: z.string().min(1, t('Falta IMAP_PASS', 'IMAP_PASS is missing')),
+  IMAP_USER: z.string(t('Falta IMAP_USER', 'IMAP_USER is missing')).min(1, t('Falta IMAP_USER', 'IMAP_USER is missing')),
+  IMAP_PASS: z.string(t('Falta IMAP_PASS', 'IMAP_PASS is missing')).min(1, t('Falta IMAP_PASS', 'IMAP_PASS is missing')),
   IMAP_TLS_REJECT_UNAUTHORIZED: bool, // pon false solo si el hosting usa un certificado vencido o propio
 
   // Envío (SMTP). Si no los pones, se usan los datos de IMAP.
@@ -65,12 +65,13 @@ const schema = z.object({
     .refine(v => v === undefined || /^https:\/\//i.test(v) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(v), t('WEBMAIL_URL debe empezar con https:// (la contraseña del buzón viaja por ahí)', 'WEBMAIL_URL must start with https:// (the mailbox password is sent there)')),
   // A quién puede reenviar una regla: direcciones o dominios separados por coma. Vacío = las reglas de reenviar están apagadas.
   FORWARD_RULE_ALLOW: z.string().default(''),
+  LOCAL_RULES: bool, // false = sin las reglas que aplica este servidor (marcar, destacar, contestar). stdio.ts siempre lo apaga
   RULES_INTERVAL_MIN: z.coerce.number().int().min(1).max(1440).default(2) // cada cuántos minutos se revisa la entrada para las reglas del MCP
 });
 
 const parsed = schema.safeParse(process.env);
 if (!parsed.success) {
-  console.error(t('Configuración incompleta en .env:', 'Incomplete configuration in .env:'));
+  console.error(t('Configuración incompleta (.env o variables de entorno):', 'Incomplete configuration (.env or environment variables):'));
   for (const issue of parsed.error.issues) console.error(`  - ${issue.path.join('.')}: ${issue.message}`);
   process.exit(1);
 }
@@ -108,6 +109,7 @@ export const config = {
   dataDir: env.DATA_DIR,
   allowedRedirectHosts: env.ALLOWED_REDIRECT_HOSTS.split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
   maxResults: env.MAX_RESULTS,
+  localRules: env.LOCAL_RULES ?? true,
   rulesIntervalMin: env.RULES_INTERVAL_MIN,
   webmailUrl: env.WEBMAIL_URL ?? `https://${env.IMAP_HOST}:2096`,
   forwardRuleAllow: env.FORWARD_RULE_ALLOW.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)

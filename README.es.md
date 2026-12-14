@@ -5,9 +5,42 @@ Español · **[English](README.md)**
 Servidor MCP que instalas tú y que conecta un buzón de correo con Claude: puede buscar, leer, enviar, contestar, reenviar, mover, marcar y borrar.
 Lee y organiza por IMAP y envía por SMTP, con los mismos datos que usa Outlook.
 
-## Pruébalo en tu máquina
+## Empieza rápido
 
-Necesitas Node 22 o más nuevo y los datos IMAP de tu buzón. No hace falta dominio ni Tailscale.
+Necesitas Node 22 o más nuevo y los datos IMAP de tu buzón. Guárdalos en un archivo que solo tú puedas leer, por ejemplo `~/.imap-mcp.env`:
+
+```ini
+IMAP_HOST=mail.tudominio.com
+IMAP_USER=tu-correo@tudominio.com
+IMAP_PASS="tu-contraseña"
+```
+
+```sh
+chmod 600 ~/.imap-mcp.env
+claude mcp add correo -s user -e DOTENV_CONFIG_PATH="$HOME/.imap-mcp.env" -- npx -y imap-smtp-mcp
+```
+
+Para Claude Desktop y otros clientes usa esta configuración, con la ruta completa de tu archivo:
+
+```json
+{
+  "mcpServers": {
+    "correo": {
+      "command": "npx",
+      "args": ["-y", "imap-smtp-mcp"],
+      "env": { "DOTENV_CONFIG_PATH": "/home/tu-usuario/.imap-mcp.env" }
+    }
+  }
+}
+```
+
+**Claude puede enviar y borrar correo real desde el inicio.** Deja en "preguntar siempre" las herramientas que escriben, o agrega `READ_ONLY=true` al archivo para empezar solo leyendo. El envío usa los mismos datos de IMAP, salvo que pongas los `SMTP_*` de [.env.example](https://github.com/DataDave-Dev/imap-mcp/blob/main/.env.example).
+
+En este modo no hay reglas de marcar, destacar ni contestar, porque necesitan un servidor siempre prendido. Las de mover, borrar y reenviar, que aplica cPanel, sí funcionan. No hay página de autorización ni `ADMIN_PASSWORD`: el servidor no abre ningún puerto.
+
+## Córrelo como servidor
+
+Usa este modo para conectarte desde Claude en la web o para tener todas las reglas. Para probarlo en tu máquina no hace falta dominio ni Tailscale.
 
 ```
 git clone https://github.com/DataDave-Dev/imap-mcp.git
@@ -226,7 +259,7 @@ Sin token debe responder `401`. Deja `STATIC_TOKEN` vacío cuando no lo uses: qu
 - `search_emails` con `con_adjuntos`: `coincidencias` cuenta solo los que tienen adjunto entre los revisados, y las imágenes incrustadas en el cuerpo (logos de firma) no cuentan como adjunto. En carpetas grandes tarda más.
 - Las fechas de citas y reenvíos salen en la zona horaria de la máquina; se cambia con la variable `TZ` en `.env`.
 - Adjuntar archivos nuevos al enviar no está incluido; reenviar sí conserva los adjuntos del original.
-- Archivos: `src/config.ts` (lee `.env`), `src/imap.ts` (búsqueda y lectura), `src/actions.ts` (enviar, contestar, mover, marcar, borrar), `src/auth.ts` (OAuth y página de contraseña), `src/server.ts` (rutas y herramientas).
+- Archivos: `src/config.ts` (lee `.env`), `src/imap.ts` (búsqueda y lectura), `src/actions.ts` (enviar, contestar, mover, marcar, borrar), `src/auth.ts` (OAuth y página de contraseña), `src/tools.ts` (herramientas), `src/server.ts` (servidor HTTP), `src/stdio.ts` (modo `npx`).
 
 ## Contribuir
 
